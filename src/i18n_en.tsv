@@ -1,0 +1,460 @@
+# Midias 영어 표 (한국어<탭>영어)
+그 기기가 연결돼 있지 않습니다.	That device isn't connected.
+그런 기기가 없습니다.	There is no such device.
+재생 중인 음악이 없습니다.	Nothing is playing.
+같은 기기입니다.	That's the same device.
+그 기기가 허용하지 않았습니다.	That device doesn't allow it.
+제때 답이 오지 않았습니다.	No answer in time.
+이 곡의 주소를 알 수 없습니다. Midias 창에서 곡을 한 번 골라 주세요.	The link of this song is unknown. Pick the song once in the Midias window.
+그 앱이 받아들이지 않는 조작입니다.	That app doesn't support this.
+코드가 다릅니다. 상대 기기 화면에 지금 보이는 코드를 넣어 주세요.	Wrong code. Enter the code the other device shows now.
+코드가 다릅니다. 상대 기기 화면의 코드를 다시 확인해 주세요. (남은 횟수 {0})	Wrong code. Check the code on the other device again. (tries left: {0})
+코드를 여러 번 틀려 잠시 막혔습니다. {0} 뒤에 다시 해 주세요. QR 로는 지금도 연결할 수 있습니다.	Blocked after several wrong codes. Try again in {0}. The QR code still works.
+상대 기기에서 '기기 연결' 화면을 먼저 열어 주세요.	Open the Devices page on the other device first.
+코드를 여러 번 틀려 잠시 막혔습니다. 조금 뒤에 다시 해 주세요.	Blocked after several wrong codes. Try again in a while.
+상대 기기가 이 PC 를 기억하지 못합니다. 다시 연결해 주세요.	The other device doesn't remember this PC. Pair again.
+두 기기의 Midias 버전이 맞지 않습니다. 업데이트해 주세요.	The two Midias versions don't match. Please update.
+연결을 확인하지 못했습니다.	Couldn't verify the connection.
+MusiConnect 에는 8대까지 참여할 수 있습니다.	MusiConnect takes up to 8 devices.
+이미 다른 MusiConnect 에 참여하고 있습니다.	Already in another MusiConnect.
+진행 중인 MusiConnect 가 없습니다.	No MusiConnect is running.
+맞출 기기가 두 대 이상 있어야 합니다.	Aligning needs at least two devices.
+소리를 또렷하게 듣지 못했습니다. 볼륨을 올리고 조용한 곳에서 다시 해 주세요.	Couldn't hear the sound clearly. Turn up the volume and try again somewhere quiet.
+마이크를 쓸 수 없습니다.	The microphone can't be used.
+이 Windows 에서는 앱별 소리 받기를 할 수 없습니다 (Windows 10 2004 이상 필요).	This Windows can't capture sound per app (needs Windows 10 2004 or later).
+그 앱이 꺼져 있습니다.	That app isn't running.
+명령을 확인해 주세요. Midias help	Please check the command. Midias help
+하지 못했습니다.	That didn't work.
+Midias 를 켜지 못했습니다.	Couldn't start Midias.
+열 수 없는 주소입니다.	This link can't be opened.
+재생할 음악 파일이 없습니다.	There is no music file to play.
+연결했습니다	Connected
+스피커	Speakers
+헤드폰	Headphones
+이어서 재생합니다	Continuing here
+전화가 와서 음악을 멈췄습니다	Paused the music because of a call
+MusiConnect 가 끝났습니다	MusiConnect has ended
+MusiConnect 연결이 끊겼습니다	MusiConnect lost its connection
+모든 기기의 음악을 보고 제어하고 이어 듣기	See, control and hand over the music on all your devices
+바꾸는 동안 기기 연결이 잠깐 끊기고, 진행 중인 MusiConnect 는 끝납니다. 이 PC 의 유튜브 뮤직 · 스포티파이 재생은 그대로 이어집니다. 끝나면 폰과 태블릿이 저절로 다시 연결됩니다.	While changing versions, device connections drop briefly and a running MusiConnect ends. YouTube Music or Spotify on this PC keeps playing. Phones and tablets reconnect by themselves afterwards.
+Midias 가 이미 켜져 있습니다.	Midias is already running.
+이 PC	This PC
+볼륨	Volume
+꺼져 있거나 다른 네트워크	off or on another network
+코드	Code
+10분 동안, 연결 한 번	for 10 minutes, one pairing
+{0}초	{0} s
+{0}분 {1}초	{0} min {1} s
+주소	Address
+링크	Link
+음소거	Mute
+시각	Time
+기기	Devices
+곡	Song
+주인	Host
+참여 중	joined
+어긋남	offset
+초대 링크	Invitation link
+보정	Correction
+기기마다 재생 중인 음악	What is playing on each device
+재생 조작	Playback control
+play <링크 | 파일 | 폴더>	play <link | file | folder>
+유튜브 뮤직 · 스포티파이 링크나 음악 파일 재생	Play a YouTube Music or Spotify link, or music files
+위치 옮기기	Jump to a position
+섞기 · 반복 · 좋아요	Shuffle · repeat · like
+sleep <분 | off>	sleep <minutes | off>
+취침 타이머	Sleep timer
+output [list | <이름>]	output [list | <name>]
+소리 낼 장치	Output device
+대기열 · 들은 기록	Queue · history
+transfer <어디서> <어디로>	transfer <from> <to>
+이어 듣기 (this = 이 PC)	Continue elsewhere (this = this PC)
+pair [show | new] | pair <주소> --code 123456	pair [show | new] | pair <address> --code 123456
+기기 연결 (new = 새 코드)	Pair a device (new = new code)
+기기 연결	Connect a device
+pair <midias://pair…> | nearby | forget <기기>	pair <midias://pair…> | nearby | forget <device>
+QR 링크로 연결 · 근처 기기 · 연결 지우기	Connect by QR link · nearby devices · forget
+connect start [--system | --app <이름> | --files <경로…>]	connect start [--system | --app <name> | --files <paths…>]
+MusiConnect 시작	Start MusiConnect
+        [--to <기기,기기 | all | none>] [--own]	        [--to <device,device | all | none>] [--own]
+함께 들을 기기 · 각자 앱으로	Devices to include · each plays its own copy
+버퍼(ms) · 소리 형식	Buffer (ms) · audio format
+상태 · 끝내기 · 초대 링크 · 브라우저로 듣기	Status · end · invitation link · listen in a browser
+connect add|remove <기기> | join <링크>	connect add|remove <device> | join <link>
+기기 넣기 · 빼기 · 참여	Add or remove a device · join
+connect volume <0-100> | offset <ms> [--device <기기>]	connect volume <0-100> | offset <ms> [--device <device>]
+볼륨 · 시간 보정	Volume · timing
+connect calibrate [--mic <기기>]	connect calibrate [--mic <device>]
+마이크로 자동 보정	Align automatically by microphone
+connect suggest <곡 이름이나 링크>	connect suggest <song name or link>
+곡 신청	Request a song
+창 없이 켜 두기	Run without a window
+공통	Common
+브라우저	Browser
+ 또는 	 or 
+웨일	Whale
+멜론	Melon
+지니	Genie
+미디어 플레이어	Media Player
+처음 설정	First-time setup
+건너뛰기	Skip
+이전	Back
+다음	Next
+{0} / {1} 단계	Step {0} of {1}
+시작하기	Start
+모양	Appearance
+테마와 언어를 고릅니다.	Choose a theme and a language.
+기본은 '자동' — Windows 의 밝은 · 어두운 모드와 표시 언어를 따릅니다.	“Auto” follows the light or dark mode and the display language of Windows.
+준비 끝	All set
+설정에서 언제든 바꿀 수 있습니다.	You can change this any time in Settings.
+바꾼 것	What changed
+바꾼 것이 없습니다 — 지금까지의 설정 그대로 씁니다.	Nothing changed; your current settings stay.
+건너뛴 단계	Skipped steps
+이 마법사는 설정 › '처음 설정 다시' 로 언제든 다시 열 수 있습니다.	You can reopen this wizard any time from Settings › Run setup again.
+같은 음악을 여러 기기에서 같은 순간에 재생합니다.	The same music on several devices at the same moment.
+무엇을 함께 들을까요	What to listen to
+이 PC 에서 나는 소리 모두	All sound of this PC
+앱 하나의 소리만	Only one app
+내 음악 파일	My music files
+각자 자기 앱으로 같은 곡 (소리를 보내지 않음)	Each device plays its own copy (no sound is sent)
+소리 나는 중	playing sound
+소리를 내는 앱이 없습니다	No app is playing sound
+아직 고르지 않았습니다	Nothing chosen yet
+{0}개 고름	{0} chosen
+파일 고르기…	Choose files…
+폴더 고르기…	Choose a folder…
+음악 파일	Music files
+각 기기가 자기 앱 · 자기 계정으로 같은 곡을 열고 위치만 맞춥니다. 0.5초쯤 어긋날 수 있어서, 같은 방에서 듣는다면 소리를 보내는 쪽이 좋습니다.	Each device opens the song in its own app and account, and only the position is aligned. It can be off by about half a second, so sending the sound is better in the same room.
+이 Windows 버전에서는 이 PC 의 소리를 늦출 수 없어, 함께 들을 때 이 PC 는 먼저 들립니다.	This version of Windows can't delay the PC's own sound, so this PC is heard first while listening together.
+어느 기기에서	Where to play
+이 PC 에서도	This PC too
+연결 안 됨	Not connected
+기기 연결하기	Connect a device
+연결된 기기가 없습니다. 앱이 없는 기기는 시작한 뒤 초대 QR 로 브라우저에서 들을 수도 있습니다.	No device is connected. Devices without the app can listen in a browser with the invitation QR after you start.
+함께 듣기 시작	Start listening together
+소리를 내는 앱이 없습니다. 음악을 먼저 켜 주세요.	No app is playing sound. Start some music first.
+재생할 음악 파일을 골라 주세요.	Choose the music files to play.
+시작하지 못했습니다. 	Couldn't start. 
+초대 링크로 참여	Join with a link
+MusiConnect 초대 링크를 붙여 넣어 주세요.	Paste the MusiConnect invitation link.
+소리는 이 네트워크 안에서만 오가고 암호화됩니다. 화면이 있는 영상은 소리가 버퍼만큼 늦게 들립니다.	Sound stays on this network and is encrypted. With videos, the sound comes later than the picture by the buffer length.
+재생 중	Playing
+이전 곡	Previous
+재생	Play
+다음 곡	Next song
+재생 중인 곡이 없습니다	Nothing is playing
+답을 기다리는 중	Waiting for an answer
+다른 MusiConnect 중이라 참여하지 못함	In another MusiConnect, so it couldn't join
+참여하지 않음	Not joining
+나감	Left
+소리 장치를 열지 못함	Couldn't open the audio device
+박자를 맞추는 중	Aligning
+{0} ms 어긋남	{0} ms off
+왕복 {0} ms	{0} ms round trip
+놓친 소리 {0}	{0} missed
+각자 자기 앱으로 같은 곡을 재생하고 있습니다.	Each device is playing its own copy of the song.
+내 음악 파일을 함께 듣고 있습니다.	Listening together to my music files.
+{0} 의 소리를 함께 듣고 있습니다.	Listening together to the sound of {0}.
+이 PC 의 소리를 함께 듣고 있습니다.	Listening together to the sound of this PC.
+함께 듣는 기기	Listening together
+이 PC 에서도 듣기	Listen on this PC too
+더 보기	More
+소리 시간 맞추기…	Adjust the timing…
+이 PC 에서는 듣지 않기	Don't play on this PC
+내보내기	Remove
+손님	Guest
+기기 더하기	Add a device
+전체 볼륨	Volume for all
+마이크로 시간 맞추기	Align by microphone
+블루투스 스피커처럼 소리가 늦는 기기는 짧은 소리를 한 번씩 내 보고 저절로 맞춥니다.	For devices that sound late, such as Bluetooth speakers: each plays a short sound once and gets aligned automatically.
+재생 목록	Playlist
+제목	Title
+가수	Artist
+길이	Length
+목록에서 빼기	Remove from the list
+파일 더하기…	Add files…
+섞어 듣기	Shuffle
+끝나면 처음부터	Repeat from the start
+신청 곡	Requests
+이 PC 에서 열기	Open on this PC
+유튜브 뮤직에서 찾기	Find on YouTube Music
+초대	Invite
+Midias 가 있는 친구는 링크를 열거나 QR 을 찍으면 이 세션에만 참여합니다. 내 다른 음악이나 기기는 보이지 않습니다.	Friends with Midias join only this session by opening the link or scanning the QR. They don't see your other music or devices.
+초대 링크 복사	Copy the invitation link
+초대 링크를 복사했습니다.	Invitation link copied.
+QR 보기	Show the QR
+MusiConnect 초대	MusiConnect invitation
+상대 폰의 Midias 에서 '초대 QR 찍기' 로 비춰 주세요.	Scan it on the other phone with Midias › Join › Scan the invitation QR.
+손님이 곡을 신청할 수 있게	Guests may request songs
+앱이 없는 기기는 브라우저로 듣게	Let devices without the app listen in a browser
+주소 복사	Copy the address
+브라우저 주소를 복사했습니다.	Browser address copied.
+브라우저로 듣기	Listen in a browser
+같은 Wi-Fi 의 기기에서 카메라로 비추면 열립니다.	Point the camera of a device on the same Wi-Fi at this to open it.
+브라우저로 가는 소리는 암호화되지 않습니다. 믿을 수 있는 네트워크에서만 켜 두세요.	Sound sent to browsers isn't encrypted. Turn this on only on networks you trust.
+버퍼	Buffer
+초	 s
+짧으면 조작이 빨리 들리고, 길면 Wi-Fi 가 흔들려도 끊기지 않습니다. 끊기면 늘려 주세요.	Short means controls are heard sooner; long means no dropouts on shaky Wi-Fi. If it stutters, make it longer.
+MusiConnect 끝내기	End MusiConnect
+{0}의 음악을 함께 듣고 있습니다.	Listening along with {0}.
+상태	Status
+모아 둔 소리 {0}초	{0} s of sound buffered
+이 PC 의 앱으로 같은 곡을 열고 위치를 맞춥니다.	This PC opens the same song in its own app and aligns the position.
+신청	Request
+신청했습니다.	Request sent.
+곡 이름이나 유튜브 · 스포티파이 링크를 적으면 주인에게 보입니다.	Type a song name or a YouTube or Spotify link and the host will see it.
+나가기	Leave
+소리 시간 맞추기	Adjust the timing
+{0}의 소리가 다른 기기보다 늦게 들리면 오른쪽으로 옮겨 주세요. 바로 적용됩니다.	If {0} sounds later than the others, move this to the right. It applies right away.
+0 으로	Reset to 0
+어느 기기의 마이크로 들을까요? 그 기기를 스피커들 가운데에 두고, 볼륨을 평소만큼 켜 주세요. 기기마다 '삑' 소리가 몇 번 나고 20초쯤 걸립니다.	Which device's microphone should listen? Put it in the middle of the speakers and keep the volume at the usual level. Each device beeps a few times; it takes about 20 seconds.
+소리를 재는 중입니다. 잠시 조용히 해 주세요.	Measuring. Please be quiet for a moment.
+{0} ms 앞당김	{0} ms earlier
+소리를 듣지 못한 기기: {0}	Devices that weren't heard: {0}
+시간을 맞췄습니다	Timing aligned
+QR 코드	QR code
+지금 재생	Now playing
+들은 기록	History
+네트워크 포트를 열지 못해 다른 기기와 연결할 수 없습니다. ({0})	Couldn't open a network port, so other devices can't connect. ({0})
+MusiConnect 가 진행 중입니다. 끝낸 뒤에 업데이트할 수 있습니다.	MusiConnect is running. You can update after it ends.
+새벽 산책	Dawn Walk
+나무그늘	Tree Shade
+지금은 모든 기기가 조용합니다.	All your devices are quiet right now.
+{0}에서 재생 중입니다.	Playing on {0}.
+기기 {0}대에서 재생 중입니다.	Playing on {0} devices.
+폰이나 다른 PC 연결하기	Connect a phone or another PC
+같은 Wi-Fi 에 있는 폰 · 태블릿 · PC 에 Midias 를 설치하고 한 번 연결하면, 여기에서 모두 보고 조작할 수 있습니다.	Install Midias on a phone, tablet or PC on the same Wi-Fi and pair once. Then you can see and control them all here.
+기기 연결하기…	Connect a device…
+다시 연결해 보기	Try to reconnect
+기기 설정	Device settings
+이어 듣기	Continue on
+대기열	Queue
+가사	Lyrics
+곡 링크 복사	Copy the song link
+링크를 복사했습니다.	Link copied.
+곡 주소 직접 넣기…	Set the song link…
+{0}분 뒤에 멈춤	Stop in {0} minutes
+끄기	Off
+이 기기에서는 앱이 바꿀 수 없어, 고르는 화면만 열 수 있습니다	Apps can't switch the output on this device; only the chooser can be opened
+이 음악을 여러 기기에서 함께 (MusiConnect)	Play this on several devices (MusiConnect)
+{0}에서 이어서 재생하는 중…	Continuing on {0}…
+{0}에 연 검색 화면에서 이 곡을 누르면 같은 위치로 맞춥니다.	Pick this song on the search page opened on {0}; it will jump to the same position.
+{0} 화면에 뜬 알림을 누르면 이어집니다.	Tap the notification on {0} to continue.
+{0}에서 이어서 재생합니다.	Now playing on {0}.
+곡은 열었지만 재생이 시작됐는지 확인하지 못했습니다. 원래 기기는 멈추지 않았습니다.	The song was opened, but playback couldn't be confirmed. The first device keeps playing.
+곡 주소 넣기	Set the song link
+'{0}' 의 유튜브 뮤직 · 유튜브 · 스포티파이 주소를 붙여 넣으면, 다음부터 이 곡은 고르지 않아도 바로 이어집니다.	Paste the YouTube Music, YouTube or Spotify link of “{0}” and this song will continue right away next time.
+유튜브 뮤직에서 찾아보기	Look it up on YouTube Music
+기억하기	Remember
+유튜브나 스포티파이의 곡 주소를 붙여 넣어 주세요.	Please paste a YouTube or Spotify song link.
+이 곡의 주소를 기억했습니다.	The link of this song is saved.
+이 앱은 대기열을 알려 주지 않습니다.	This app doesn't share its queue.
+일시 정지	Pause
+이 PC 에서 이어 듣기	Continue on this PC
+Midias 열기	Open Midias
+작은 플레이어	Mini player
+끝내기	Quit
+다른 기기와 연결을 지키려고 알림 영역에 남아 있습니다. 끝내려면 아이콘을 오른쪽 클릭하세요.	Midias stays in the notification area to keep your devices connected. Right-click the icon to quit.
+{0}에서 MusiConnect 에 초대했습니다. 이 PC 에서도 같은 음악을 함께 재생할까요?	{0} invites you to MusiConnect. Play the same music on this PC too?
+참여하기	Join
+거절	Decline
+열 수 없는 링크입니다.	This link can't be opened.
+{0}의 MusiConnect 에 참여할까요?	Join the MusiConnect of {0}?
+'{0}' 기기와 연결할까요? 연결하면 서로 재생 중인 음악을 보고 조작할 수 있습니다.	Connect to “{0}”? Both devices will be able to see and control each other's music.
+연결하기	Connect
+연결하는 중…	Connecting…
+연결했습니다.	Connected.
+다른 프로그램이 쓰고 있어 켜지 못한 단축키: {0}	Shortcuts already used by another program: {0}
+아직 연결한 기기가 없습니다.	No device is paired yet.
+연결한 기기 {0}대 가운데 {1}대가 켜져 있습니다.	{1} of {0} paired devices online.
+새 기기 연결	Connect a new device
+한 번만 연결하면 다음부터는 저절로 이어집니다	Pair once and it reconnects by itself
+연결 QR 코드	Pairing QR code
+폰의 Midias 에서 'QR 찍기' 로 비추거나, 이 코드를 넣어 주세요.	Scan this in Midias on the phone, or enter this code.
+이 PC 주소	This PC's address
+이 화면을 보는 동안 코드는 그대로입니다. 기기를 연결하면 새 코드로 바뀝니다.	The code stays the same while this page is open. It changes once a device is paired.
+틀린 코드가 다섯 번 들어와 막아 두었습니다. {0} 뒤부터 이 코드를 받습니다. QR 은 지금도 됩니다.	Paused after five wrong codes. This code works again in {0}. The QR code works now.
+새 코드	New code
+근처에서 찾은 기기	Devices found nearby
+연결	Connect
+찾는 중입니다. 다른 기기에서 Midias 를 열어 주세요.	Searching. Open Midias on the other device.
+주소로 연결…	Connect by address…
+상대 기기의 주소를 넣어 주세요. Tailscale 같은 VPN 주소나 이름도 됩니다.	Enter the other device's address. VPN addresses or names such as Tailscale work too.
+연결됨	Connected
+이 기기가 내 PC 의 음악을 조작할 수 있게	This device may control the music on my PC
+이 기기에서 이 PC 로 이어 듣기를 보낼 수 있게	This device may send music to this PC
+연결해 보는 중…	Trying to connect…
+연결 지우기	Forget
+{0} 연결을 지울까요? 다시 쓰려면 새로 연결해야 합니다.	Forget {0}? You'd have to pair again to use it.
+{0} 화면에 보이는 6자리 코드를 넣어 주세요. 상대 기기에서 '기기' 화면을 열면 나옵니다.	Enter the 6-digit code shown on {0}. It appears on the Devices page of that device.
+이 기간에 남은 기록이 없습니다.	No history for this period.
+{0}곡을 {1} 동안 들었습니다.	{0} songs in {1}.
+오늘	Today
+7일	7 days
+30일	30 days
+전체	All
+{0}번	{0} plays
+많이 들은 가수	Top artists
+많이 들은 곡	Top songs
+어디서 들었나	Where you listened
+재생한 곡	Played songs
+기록 관리	Manage the history
+들은 곡을 이 PC 에 남기기	Keep a history on this PC
+30초 넘게 들은 곡만 남습니다. 기록은 이 PC 에만 있고 어디로도 보내지 않습니다.	Only songs heard for more than 30 seconds are kept. The history stays on this PC and is never sent anywhere.
+파일로 저장…	Save to a file…
+모두 지우기	Clear all
+들은 기록을 모두 지울까요? 되돌릴 수 없습니다.	Clear the whole history? This can't be undone.
+{0}분	{0} min
+{0}시간 {1}분	{0} h {1} min
+바꾸기	Change
+바꿨습니다. 다른 기기에는 다음 연결 때 보입니다.	Changed. Other devices see it at the next connection.
+보이는 이름	Shown name
+Windows 를 켜면 함께 시작 (알림 영역)	Start with Windows (notification area)
+창을 닫아도 알림 영역에 남아 연결 지키기	Stay in the notification area after closing the window
+이어 듣기 · 연결 알림 보기	Show notices about hand-overs and connections
+연결하지 않은 기기에도 이 PC 이름이 보이게	Show this PC's name to devices that aren't paired
+어디서나 단축키로 조작 (Ctrl + Alt + Space · ← → 곡 · ↑ ↓ 볼륨)	Global shortcuts (Ctrl + Alt + Space · ← → song · ↑ ↓ volume)
+자동으로	Automation
+연결된 폰에 전화가 오면 이 PC 의 음악 멈추기	Pause this PC when a connected phone gets a call
+통화가 끝나면 다시 재생	Resume when the call ends
+다른 기기에서 재생을 시작하면 이 PC 는 멈추기	Pause this PC when another device starts playing
+폰에 이어폰을 연결하면 이 PC 에서 듣던 곡을 폰으로 넘기기	When headphones connect to the phone, move the PC's music there
+취침 타이머가 끝날 때 소리를 서서히 줄이기	Fade out when the sleep timer ends
+확장 프로그램이 연결돼 있습니다. 유튜브 탭의 곡 주소를 바로 압니다.	The extension is connected. Links of songs in YouTube tabs are known right away.
+확장 프로그램을 넣으면 유튜브 · 유튜브 뮤직 탭의 곡 주소와 대기열을 바로 알아서, 곡을 고르지 않아도 이어집니다.	With the extension, Midias knows the song link and queue of YouTube and YouTube Music tabs, so songs continue without picking.
+확장 프로그램 준비	Prepare the extension
+Chrome · Edge · Brave · 웨일 · Vivaldi 에서 됩니다. 정보는 이 PC 밖으로 나가지 않습니다.	Works in Chrome, Edge, Brave, Whale and Vivaldi. Nothing leaves this PC.
+주소를 모르는 곡을 이어 들을 때는 유튜브 뮤직의 검색 화면을 엽니다. 거기서 곡을 한 번 누르면 기억해 두고, 다음부터는 바로 이어집니다.	For a song whose link is unknown, the YouTube Music search page opens. Pick the song there once and it will continue right away from then on.
+기억한 곡 주소 지우기	Clear saved song links
+지웠습니다.	Cleared.
+{0}곡 기억 중	{0} songs saved
+연결한 기기가 부르면 묻지 않고 바로 함께 재생	Join paired devices without asking
+Windows 기본 장치	Windows default device
+보통 (Opus 128 kbps)	Normal (Opus 128 kbps)
+좋음 (Opus 192 kbps)	Good (Opus 192 kbps)
+아주 좋음 (Opus 320 kbps)	Very good (Opus 320 kbps)
+원음 (PCM 16비트, 기기마다 1.6 Mbps)	Original (PCM 16-bit, 1.6 Mbps per device)
+음질	Quality
+바꾼 것은 다음 MusiConnect 부터 적용됩니다.	Applies from the next MusiConnect.
+없으면 인터넷(LRCLIB)에서 찾기	Look on the internet (LRCLIB) if there is none
+켜면 곡 제목과 가수 이름만 lrclib.net 에 보냅니다. 내 가사 파일(.lrc)은 가사 폴더나 음악 파일 옆에 두면 먼저 씁니다.	When on, only the song title and artist are sent to lrclib.net. Your own .lrc files in the lyrics folder or next to the music file come first.
+가사 폴더 열기	Open the lyrics folder
+실험실	Labs
+아직 다듬는 중이라 잘 안 될 수 있습니다	Unfinished; may not work well
+MusiConnect 버퍼를 0.1초까지 줄이기 (유선 네트워크용)	MusiConnect buffer down to 0.1 s (for wired networks)
+처음 설정 다시	Run setup again
+확장 프로그램 폴더를 만들지 못했습니다.	Couldn't create the extension folder.
+1. 브라우저 주소 창에 chrome://extensions 를 넣어 엽니다. (Edge 는 edge://extensions)\n2. '개발자 모드' 를 켭니다.\n3. '압축해제된 확장 프로그램을 로드합니다' 를 누르고 아래 폴더를 고릅니다.\n4. 열려 있던 유튜브 탭을 새로 고칩니다.	1. Open chrome://extensions in the browser's address bar. (edge://extensions in Edge)\n2. Turn on “Developer mode”.\n3. Press “Load unpacked” and choose the folder below.\n4. Reload YouTube tabs that were already open.
+폴더 열기	Open the folder
+확장 프로그램 넣기	Add the extension
+재생 위치	Position
+재생 중인 음악 없음	Nothing playing
+가사를 찾는 중…	Looking for lyrics…
+이 곡의 가사를 찾지 못했습니다.	No lyrics were found for this song.
+가사 파일이 없습니다. 설정 › 가사에서 인터넷 찾기를 켤 수 있습니다.	There is no lyrics file. You can turn on internet lookup in Settings › Lyrics.
+이 PC 이름	This PC's name
+폰이나 다른 PC 에 이 이름으로 보입니다.	Phones and other PCs show this name.
+이름과 시작	Name and startup
+이름	Name
+켜 두면 폰에서 언제든 이 PC 의 음악을 보고 조작할 수 있습니다.	When on, your phone can see and control this PC's music at any time.
+Windows 와 함께 시작	Start with Windows
+함께 시작하지 않음	Don't start with Windows
+편한 기능	Handy features
+필요한 것만 켜세요. 나중에 설정에서 바꿀 수 있습니다.	Turn on only what you need. You can change it later in Settings.
+폰에 전화가 오면 이 PC 의 음악 멈추기	Pause this PC when the phone gets a call
+어디서나 단축키로 조작 (Ctrl + Alt + Space)	Global shortcuts (Ctrl + Alt + Space)
+가사가 없으면 인터넷(LRCLIB)에서 찾기 — 곡 제목과 가수 이름만 보냄	Look on the internet (LRCLIB) when there are no lyrics; only the title and artist are sent
+켬	On
+끔	Off
+폰 · 태블릿 · 다른 PC 를 연결하면 음악을 서로 이어 들을 수 있습니다.	Connect a phone, tablet or another PC to hand music over between them.
+어떻게 하나요	How it works
+1. 폰이나 다른 PC 에도 Midias 를 설치합니다.	1. Install Midias on the phone or the other PC.
+2. 두 기기를 같은 Wi-Fi 에 연결합니다. (Tailscale 같은 VPN 도 됩니다)	2. Connect both devices to the same Wi-Fi. (A VPN such as Tailscale works too)
+3. '기기' 화면의 QR 을 폰으로 찍거나 6자리 코드를 넣습니다.	3. Scan the QR on the Devices page with the phone, or enter the 6-digit code.
+Windows 가 네트워크 허용을 물으면 '개인 네트워크' 를 허용해 주세요. 허용하지 않으면 다른 기기가 이 PC 를 찾지 못합니다.	If Windows asks about network access, allow “Private networks”. Otherwise other devices can't find this PC.
+이 설정이 끝나면 '기기' 화면 열기	Open the Devices page after this setup
+서재 PC	Study PC
+느린 계절	Slow Season
+책상 스피커	Desk speakers
+무선 헤드폰	Wireless headphones
+내 폰	My phone
+거실 태블릿	Living room tablet
+유리 바다	Glass Sea
+파도수집가	Wave Collector
+여름의 끝	End of Summer
+이어폰	Earphones
+고양이 자리	Cat Spot
+창가의 오후	Window Afternoon
+느린 우체통	Slow Mailbox
+반짝임	Twinkle
+소리공방	Sound Workshop
+비 갠 골목	Alley After Rain
+달빛 정류장	Moonlight Stop
+폰	Phone
+태블릿	Tablet
+반복	Repeat
+좋아요	Like
+다른 기기로	Send to…
+여기서 이어 듣기	Continue here
+소리 켜기	Unmute
+이 폰의 Midias 에서 '알림 접근' 을 허용하면 재생 중인 음악이 보입니다	Allow notification access in Midias on that phone to see its music
+제목 없음	Untitled
+{0}분 뒤 멈춤	stops in {0} min
+상대 기기가 이 PC 를 잊었습니다 — 다시 연결해 주세요	The other device forgot this PC; please pair again
+두 기기의 Midias 버전이 달라 연결할 수 없습니다	The two Midias versions differ and can't connect
+꺼져 있거나 다른 네트워크에 있습니다	Off, or on another network
+가사를 0.1초 빠르게	Lyrics 0.1 s earlier
+가사를 0.1초 늦게	Lyrics 0.1 s later
+가사 더 보기	More for lyrics
+그대로	unchanged
+{0}초 늦게	{0} s later
+{0}초 빠르게	{0} s earlier
+이 곡에만 맞추기	Adjust this song only
+‘{0}’ 로 들을 때 모든 곡 맞추기	Adjust every song on “{0}”
+맞춘 값 지우기	Clear the adjustment
+다른 버전의 가사 고르기	Pick another version of the lyrics
+다른 버전의 가사 고르기 (설정 › 가사에서 인터넷 찾기를 켜 주세요)	Pick another version (turn on online search in Settings › Lyrics)
+시각 없음	no timing
+길이가 같음	same length
+{0}초 다름	{0} s different
+인터넷에서 찾지 못했습니다. 잠시 뒤 다시 해 주세요.	Couldn't search online. Please try again in a moment.
+다른 버전이 없습니다	No other versions
+가사 싱크	Lyrics sync
+음원 길이가 {0}초 다른 버전의 가사입니다	Lyrics from a version {0} s different in length
+‘{0}’ 로 들을 때	On “{0}”
+이 곡	This song
+이 곡에만	This song only
+시각이 없는 가사	Lyrics without timing
+출력 장치	Output device
+Midias 창이 열려 있어야 합니다.	The Midias window has to be open.
+지금 줄 · 가사 창 · 싱크 맞추기 (이 곡만 | 이 장치로 듣는 모든 곡)	current line · lyrics window · sync (this song | every song on this device)
+완벽한 싱크	Perfect sync
+MusiConnect 완벽한 싱크	Perfect sync for MusiConnect
+마이크로 기기와 출력 장치마다 늦는 만큼을 재서 맞추고 기억합니다. 1 ms 씩 손으로 맞추거나, 듣는 동안 계속 맞출 수도 있습니다. 연결한 내 기기가 부탁할 때만 이 PC 의 마이크를 켜고, 녹음은 저장하지 않습니다.	Measures by microphone how late each device and output sounds, corrects it and remembers it. You can also adjust in 1 ms steps or keep correcting while you listen. This PC's microphone turns on only when one of your paired devices asks, and recordings are never saved.
+각자 자기 앱으로 재생하는 방식은 유튜브 뮤직 · 스포티파이가 재생 · 멈춤 · 위치 옮기기만 받아 줘서 20~50 ms 까지만 맞습니다. 더 정확하게 들으려면 이 PC 의 소리를 보내는 방식으로 시작해 주세요.	When each device plays its own app, 20–50 ms is the limit, because YouTube Music and Spotify only accept play, pause and seek. For a tighter match, start by sending this PC's sound instead.
+숫자는 그 기기가 소리를 앞당겨 내는 만큼입니다. 출력 장치마다 따로 기억해서, 블루투스를 바꿔도 다시 잴 필요가 없습니다.	The number is how much earlier that device plays. It's remembered for each output, so you don't have to measure again after switching Bluetooth devices.
+{0} 1 ms 늦추기	{0}: 1 ms later
+{0} 1 ms 앞당기기	{0}: 1 ms earlier
+아직 재지 않음	Not measured yet
+잰 차이 {0} ms	{0} ms apart when measured
+남은 차이 {0} ms	{0} ms left
+남은 차이	Left
+들을 마이크	Microphone
+마이크로 맞추기	Measure and correct
+딸깍 소리로 견주기	Compare with clicks
+딸깍 소리 멈추기	Stop the clicks
+듣는 동안 마이크로 계속 맞추기	Keep correcting by microphone while listening
+재는 중입니다. 20초쯤 조용히 해 주세요.	Measuring. Please keep quiet for about 20 seconds.
+모든 기기가 1초마다 같은 순간에 딸깍 소리를 냅니다. 하나로 들릴 때까지 − + 로 맞춰 주세요. 음악은 멈추면 다시 나옵니다.	Every device clicks at the same moment, once a second. Use − and + until you hear a single click. The music returns when you stop.
+마이크가 켜져 있습니다. 첫 결과는 30초쯤 뒤에 나옵니다. 오래 안 나오면 음악 소리를 키우거나 마이크를 가까이 두세요.	The microphone is on. The first result takes about 30 seconds. If nothing appears, turn the music up or move the microphone closer.
+기기들의 소리가 잘 들리지 않아 지금 값을 그대로 씁니다.	The devices can't be heard well enough, so the current values stay.
+마이크로 듣고 있습니다. 어긋나면 귀에 띄지 않게 조금씩 옮깁니다.	Listening by microphone. If a device drifts, it's moved back too slowly to notice.
+소리는 1 m 를 가는 데 3 ms 가 걸립니다. 음악을 들을 자리에 마이크를 두고 재면 그 자리에서 가장 잘 맞습니다. 녹음은 저장하지도 보내지도 않습니다.	Sound takes 3 ms to travel 1 m. Put the microphone where you will listen, and that spot gets the best match. Recordings are never saved or sent.
+소리 앞당기기	Play earlier
+소리가 맞는지 재느라 이 PC 의 마이크를 쓰고 있습니다.	This PC's microphone is on to measure the sync.
+소리를 듣지 못함	not heard
+딸깍 소리로 견주기 · 듣는 동안 다시 재기 (실험실)	Compare with clicks · keep measuring while playing (Labs)
+설정 › 실험실에서 '완벽한 싱크' 를 먼저 켜 주세요.	Turn on “Perfect sync” in Settings › Labs first.
+그 기기의 설정 › 실험실에서 '완벽한 싱크' 를 켜고 마이크를 허용해 주세요.	On that device, turn on “Perfect sync” in Settings › Labs and allow the microphone.
+그 폰에서 Midias 를 화면에 띄워 둔 채로 다시 해 주세요.	Keep Midias open on that phone's screen and try again.
+블루투스	Bluetooth

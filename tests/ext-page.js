@@ -1,0 +1,12 @@
+// page.js 를 가짜 유튜브 뮤직 화면에서 돌려 봄 (브라우저 없이).  node tests/ext-page.js
+const fs = require("fs"), vm = require("vm"), path = require("path"); const sent = []; let ticks = [], ad = false, now = 0; const on = {};
+const v = { duration: 200, currentTime: 30, paused: false, ended: false, seeking: false, readyState: 4, playbackRate: 1 };
+const el = t => ({ textContent: t, getAttribute: () => null, hasAttribute: () => false, querySelector: () => null });
+const document = { title: "x", querySelector: s => s === "video" ? v : s === ".ad-showing" ? (ad ? el("") : null) : s.includes(".title") ? el("유리 바다") : s.includes(".byline") ? el("파도수집가 • 여름의 끝") : null, querySelectorAll: () => [], addEventListener: (e, f) => on[e] = f };
+const port = { postMessage: m => sent.push(JSON.parse(JSON.stringify(m))), onMessage: { addListener() { } }, onDisconnect: { addListener() { } } };
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../extension/page.js"), "utf8"), { location: { hostname: "music.youtube.com", href: "https://music.youtube.com/watch?v=abcdefghijk", pathname: "/watch" }, document, navigator: {}, performance: { now: () => now }, chrome: { runtime: { connect: () => port } }, setInterval: f => ticks.push(f), setTimeout: f => f(), URL, console });
+const step = (ms, play = true) => { now += ms; if (play && !v.paused && !v.seeking && v.readyState > 2 && !ad) v.currentTime += ms / 1000 * v.playbackRate; ticks.forEach(f => f()); }; const last = () => sent[sent.length - 1]; let bad = 0; const is = (c, w) => { console.log(c ? "  ok  " : "  FAIL", w); if (!c) bad++; };
+is(last().play.pos === 30 && last().play.play && !last().play.hold, "first position"); let n = sent.length; for (let i = 0; i < 10; i++) step(1000); is(sent.length === n, "quiet while the position goes on as expected");
+v.currentTime += .3; step(1000); is(sent.length === n + 1, "a 0.3 s slip is told"); v.readyState = 2; on.waiting(); is(last().play.hold === true, "loading: position held"); step(1000); v.readyState = 4; on.playing(); is(!last().play.hold && Math.abs(last().play.pos - v.currentTime) < .001, "goes on");
+v.playbackRate = 1.5; on.ratechange(); is(last().play.rate === 1.5, "speed"); ad = true; step(1000); is(last().t === "hold", "ad: hold"); n = sent.length; step(1000); is(sent.length === n, "once"); ad = false; step(1000); is(last().t === "tab" && Math.abs(last().play.pos - v.currentTime) < .001, "after the ad the true position");
+process.exit(bad ? 1 : 0);

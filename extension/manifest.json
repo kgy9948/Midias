@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Midias",
+  "version": "0.9.2",
+  "description": "이 PC 의 Midias 에 유튜브 · 유튜브 뮤직 탭의 곡과 위치를 알려 줍니다. 정보는 이 PC 밖으로 나가지 않습니다. / Tells Midias on this PC which YouTube (Music) track is playing. Nothing leaves this PC.",
+  "icons": { "128": "icon128.png" },
+  "action": { "default_title": "Midias", "default_popup": "popup.html" },
+  "background": { "service_worker": "bg.js", "scripts": ["bg.js"] },
+  "permissions": ["tabs"],
+  "host_permissions": ["https://music.youtube.com/*", "https://www.youtube.com/*", "http://127.0.0.1/*"],
+  "content_scripts": [{ "matches": ["https://music.youtube.com/*", "https://www.youtube.com/*"], "js": ["page.js"], "run_at": "document_idle" }],
+  "minimum_chrome_version": "116",
+  "browser_specific_settings": { "gecko": { "id": "midias@namu.labs", "strict_min_version": "121.0" } }
+}

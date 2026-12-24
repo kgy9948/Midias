@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- 받아 둔 업데이트 (시스템 설치 창에만 넘김) · 버그 신고 묶음 -->
+    <cache-path name="update" path="update/" />
+    <cache-path name="report" path="report/" />
+</paths>

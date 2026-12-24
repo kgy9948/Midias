@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>MusiConnect</title>
+<!-- 앱이 없는 기기에서 MusiConnect 듣기. 색 · 모양은 :root 의 변수 하나로만 정함 (NowKit/Themes 의 역할 이름) -->
+<style>
+:root{--window:#f6f7f8;--surface:#fff;--surface2:#eceef0;--line:#dcdfe3;--text:#1b1d20;--sub:#5d6470;--accent:#D1364A;--onAccent:#fff;--danger:#c62f3f;--radius:12px;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--window:#17181b;--surface:#1f2125;--surface2:#2a2d32;--line:#373b42;--text:#eceef1;--sub:#a3a9b4;--accent:#DF7482;--onAccent:#101114;--danger:#ff8590;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--window);color:var(--text);font:15px/1.5 system-ui,"Malgun Gothic",sans-serif;padding:max(20px,env(safe-area-inset-top)) 16px 32px}
+main{max-width:560px;margin:0 auto}h1{font-size:22px;margin:0 0 4px}p{margin:0 0 12px;color:var(--sub)}
+section{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin:14px 0}
+button{font:inherit;font-weight:600;min-height:48px;padding:0 20px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer}
+button.main{background:var(--accent);color:var(--onAccent);border-color:transparent;width:100%}button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=text]{font:inherit;width:100%;min-height:48px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--window);color:var(--text)}
+input[type=range]{width:100%;height:32px;accent-color:var(--accent)}label{display:block;margin:10px 0 4px;color:var(--sub);font-size:13px}
+.now{font-size:18px;font-weight:700;overflow-wrap:anywhere}.row{display:flex;gap:8px}.row input{flex:1}.bar{height:4px;background:var(--surface2);border-radius:2px;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;width:0;background:var(--accent)}
+ol{margin:8px 0 0;padding-left:22px;color:var(--sub)}ol b{color:var(--text)}.st{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}.err{color:var(--danger)}[hidden]{display:none!important}
+</style></head><body><main>
+<h1>MusiConnect</h1><p id="who"></p>
+<section id="join"><label for="name" id="lname"></label><input type="text" id="name" maxlength="30"><p style="height:12px"></p><button class="main" id="go"></button><p class="err" id="err" role="alert"></p></section>
+<section id="play" hidden><div class="now" id="title"></div><div id="artist" class="st"></div><div class="bar"><i id="prog"></i></div>
+<label for="vol" id="lvol"></label><input type="range" id="vol" min="0" max="100" value="100"><label for="off" id="loff"></label><input type="range" id="off" min="-300" max="600" step="5" value="0">
+<p class="st" id="stat" style="margin-top:10px"></p><button id="stop"></button></section>
+<section id="req" hidden><label for="song" id="lsong"></label><div class="row"><input type="text" id="song" maxlength="200"><button id="send"></button></div><p class="st" id="sent" style="margin:8px 0 0"></p></section>
+<section id="queue" hidden><b id="lq"></b><ol id="ql"></ol></section>
+</main><script>
+"use strict";
+const ko=(navigator.language||"").startsWith("ko"),S=ko?{who:"이 브라우저로 같은 음악을 같은 순간에 듣습니다.",name:"이 기기 이름",go:"듣기 시작",vol:"볼륨",off:"소리가 늦으면 오른쪽으로 (ms)",stop:"그만 듣기",song:"듣고 싶은 곡 (이름이나 링크)",send:"신청",sent:"신청했습니다.",q:"다음 곡",token:"초대가 끝났거나 주소가 잘렸습니다. 새 초대 주소를 받아 주세요.",full:"지금은 더 들어갈 수 없습니다.",lost:"연결이 끊겼습니다.",end:"MusiConnect 가 끝났습니다.",sync:"박자를 맞추는 중…",none:"재생 중인 곡 정보가 없습니다",diff:"어긋남",buf:"모아 둔 소리",browser:"브라우저"}
+:{who:"Hear the same music at the same moment, right in this browser.",name:"Name of this device",go:"Start listening",vol:"Volume",off:"Move right if this device sounds late (ms)",stop:"Stop listening",song:"A song you want (name or link)",send:"Suggest",sent:"Suggestion sent.",q:"Up next",token:"This invite has ended or the address was cut off. Ask for a new one.",full:"No more devices can join right now.",lost:"The connection was lost.",end:"MusiConnect has ended.",sync:"Getting in sync…",none:"No track information",diff:"off by",buf:"buffered",browser:"Browser"};
+document.documentElement.lang=ko?"ko":"en";const $=i=>document.getElementById(i);$("who").textContent=S.who;$("lname").textContent=S.name;$("go").textContent=S.go;$("lvol").textContent=S.vol;$("loff").textContent=S.off;$("stop").textContent=S.stop;$("lsong").textContent=S.song;$("send").textContent=S.send;$("lq").textContent=S.q;
+$("name").value=localStorage.getItem("n")||S.browser;$("off").value=localStorage.getItem("o")||0;
+const key=location.hash.slice(1);let ws,ctx,node,gain,t0=0,srvOff=0,vol=1,mute=false,info=null,infoAt=0,wake=null;
+// 시계: 왕복이 짧았던 표본만 (앱의 ClockSync 와 같은 생각)
+const smp=[];let off=null;function clock(a,b){const n=performance.now()*1e6,rtt=n-a;smp.push({r:rtt,o:b-(a+n)/2});if(smp.length>60)smp.shift();const m=Math.min(...smp.map(x=>x.r)),g=smp.filter(x=>x.r<=m+1.5e6);off=g.reduce((s,x)=>s+x.o,0)/g.length;clock.rtt=m/1e6}
+// 소리 고리: 샘플 번호 → 값
+const N=1<<18,L=new Float32Array(N),R=new Float32Array(N),T=new Float64Array(N/960+2|0).fill(-1),TB=T.length;let got=0,lost=0,maxI=0;
+function put(buf){const d=new DataView(buf),i0=d.getFloat64(0,true),p=new Int16Array(buf,8);for(let i=0;i<960;i++){const k=(i0+i)%N;L[k]=p[i*2]/32768;R[k]=p[i*2+1]/32768}T[(i0/960)%TB]=i0/960;got++;maxI=Math.max(maxI,i0)}
+let rd=0,on=false,integ=0,err=0,jumps=0,g=0,peak=0,holes=0;const KP=.4,KI=.04,MAX=.002;
+function pull(e){const l=e.outputBuffer.getChannelData(0),r=e.outputBuffer.getChannelData(1),n=l.length,fs=ctx.sampleRate;if(off===null||!t0){l.fill(0);r.fill(0);on=false;return}
+ // 이 덩어리가 스피커에서 나올 시각 (performance.now 기준 ns)
+ let when;const ts=ctx.getOutputTimestamp?ctx.getOutputTimestamp():null;if(ts&&ts.performanceTime>0&&ts.contextTime>0)when=(ts.performanceTime+(e.playbackTime-ts.contextTime)*1000)*1e6;else when=(performance.now()+(e.playbackTime-ctx.currentTime+(ctx.outputLatency||ctx.baseLatency||0))*1000)*1e6;
+ pull.w=pull.w&&Math.abs(when-pull.w-pull.d)<3e7?pull.w+pull.d+(when-pull.w-pull.d)*.05:when;pull.d=n/fs*1e9;
+ const want=(pull.w+off+(srvOff+ +$("off").value)*1e6-t0)*48e-6;let e1=want-rd;if(!on||Math.abs(e1)>2400){if(on)jumps++;rd=want;e1=0;on=true;g=0}
+ err=e1/48;const s=e1/48000;let a=KP*s+integ;if(a>MAX)a=MAX;else if(a<-MAX)a=-MAX;else integ+=KI*s*n/fs;const inc=48000/fs*(1+a),tg=mute?0:vol*vol;peak=0;
+ for(let i=0;i<n;i++){const b=Math.floor(rd),f=rd-b;let x=0,y=0;if(T[Math.floor(b/960)%TB]===Math.floor(b/960)&&T[Math.floor((b+2)/960)%TB]===Math.floor((b+2)/960)){const q=(A)=>{const m=A[(b-1+N)%N],c=A[b%N],d=A[(b+1)%N],h=A[(b+2)%N];return c+.5*f*(d-m+f*(2*m-5*c+4*d-h+f*(3*(c-d)+h-m)))};x=q(L);y=q(R)}else holes++;g+=(tg-g)*.002;l[i]=x*g;r[i]=y*g;if(Math.abs(x)>peak)peak=Math.abs(x);rd+=inc}}
+function start(j){t0=j.t0;vol=j.vol/100;mute=j.mute;srvOff=j.offset||0;$("vol").value=j.vol;$("join").hidden=true;$("play").hidden=false}
+function show(j){info=j;infoAt=performance.now();const n=j.now;$("title").textContent=n?n.tr.title||S.none:S.none;$("artist").textContent=n?[n.tr.artist,j.name].filter(Boolean).join(" · "):j.name||"";$("req").hidden=!j.suggest;const q=j.queue||[];$("queue").hidden=!q.length;$("ql").replaceChildren(...q.slice(0,30).map(x=>{const li=document.createElement("li"),b=document.createElement(x.now?"b":"span");b.textContent=x.title+(x.artist?" — "+x.artist:"");li.append(b);return li}))}
+function fail(m){$("join").hidden=false;$("play").hidden=$("req").hidden=$("queue").hidden=true;$("err").textContent=m;if(ctx){ctx.close();ctx=null}if(wake){wake.release().catch(()=>{});wake=null}const w=ws;ws=null;if(w)w.close()}
+$("go").onclick=()=>{$("err").textContent="";localStorage.setItem("n",$("name").value);const C=window.AudioContext||window.webkitAudioContext;ctx=new C({latencyHint:"playback"});node=ctx.createScriptProcessor(2048,0,2);node.onaudioprocess=pull;node.connect(ctx.destination);ctx.resume();if(navigator.wakeLock)navigator.wakeLock.request("screen").then(w=>wake=w).catch(()=>{});
+ smp.length=0;off=null;on=false;ws=new WebSocket("ws://"+location.host+"/ws");ws.binaryType="arraybuffer";ws.onopen=()=>{ws.send(JSON.stringify({t:"join",k:key,name:$("name").value}));let i=0;const p=()=>{if(!ws||ws.readyState!==1)return;ws.send(JSON.stringify({t:"ping",a:performance.now()*1e6}));setTimeout(p,++i<20?60:1000)};p()};
+ ws.onmessage=e=>{if(typeof e.data!=="string")return put(e.data);const j=JSON.parse(e.data);if(j.t==="pong")clock(j.a,j.b);else if(j.t==="start")start(j);else if(j.t==="mc.info")show(j);else if(j.t==="no")fail(S[j.why]||S.token);else if(j.t==="mc.end")fail(S.end)};ws.onclose=()=>{if(ws)fail(S.lost)}};
+$("stop").onclick=()=>fail("");$("vol").oninput=()=>{vol=$("vol").value/100};$("vol").onchange=()=>ws&&ws.send(JSON.stringify({t:"vol",vol:+$("vol").value}));$("off").oninput=()=>localStorage.setItem("o",$("off").value);
+$("send").onclick=()=>{const t=$("song").value.trim();if(!t||!ws)return;ws.send(JSON.stringify({t:"suggest",text:t}));$("song").value="";$("sent").textContent=S.sent;setTimeout(()=>$("sent").textContent="",3000)};$("song").onkeydown=e=>{if(e.key==="Enter")$("send").click()};$("name").onkeydown=e=>{if(e.key==="Enter")$("go").click()};
+setInterval(()=>{if(!ws||ws.readyState!==1||!ctx)return;const buf=on?(maxI-rd)/48:0;ws.send(JSON.stringify({t:"stat",err:Math.round(err*100)/100,rtt:clock.rtt||-1,buf:Math.round(buf),lat:Math.round(((ctx.outputLatency||0)+(ctx.baseLatency||0))*1000),lost:Math.round(holes/960),playing:peak>1e-4}));$("stat").textContent=off===null||!got?S.sync:S.diff+" "+Math.abs(err).toFixed(1)+" ms · "+S.buf+" "+(buf/1000).toFixed(1)+" s";
+ if(info&&info.now){const n=info.now,p=n.pos+(n.play?(performance.now()-infoAt)/1000:0);$("prog").style.width=n.tr.dur>0?Math.min(100,p/n.tr.dur*100)+"%":"0"}},1000);
+window.__mn={get err(){return err},get ready(){return on&&got>0},get jumps(){return jumps},get holes(){return holes},get rtt(){return clock.rtt}};
+</script></body></html>

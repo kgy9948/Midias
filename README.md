@@ -1,0 +1,50 @@
+# Midias
+
+모든 기기의 음악을 한곳에서 보고, 조작하고, 이어 듣는 앱입니다. Windows 와 Android 에서 됩니다. **[웹사이트](https://kgy9948.github.io/Midias/)** · [다운로드](../../releases/latest)
+
+- **지금 재생**: PC 의 브라우저 탭 · 음악 앱과 폰 · 태블릿의 음악 앱에서 무엇이 나오는지 한 화면에 보입니다. 어느 기기에서든 재생 · 멈춤 · 이전/다음 · 위치 · 볼륨 · 취침 타이머를 조작합니다.
+- **여기서 이어 듣기**: PC 에서 듣던 유튜브 뮤직을 폰에서 같은 초부터 이어 듣고, 거꾸로도 됩니다. 유튜브 · 스포티파이 링크도 됩니다. 받은 쪽에서 재생이 확인된 뒤에만 원래 기기를 멈춥니다.
+- **MusiConnect**: 한 기기의 소리를 최대 8대에서 같은 순간에 재생합니다. 기기 시계의 차이와 Wi-Fi 의 흔들림을 계속 바로잡습니다. 소리를 보내지 않고 각자 자기 앱으로 같은 곡을 맞춰 듣는 방식도 있습니다.
+- **잠금 화면 조작** (Android): 다른 기기의 음악을 알림 · 잠금 화면 · 볼륨 단추로 다룹니다.
+- **작은 플레이어 · 알림 영역 · 단축키 · CLI** (Windows)
+
+## 시작하기
+1. PC 와 폰에 Midias 를 설치하고 같은 Wi-Fi(또는 Tailscale 같은 VPN)에 연결합니다.
+2. PC 의 '기기' 화면에 나온 QR 을 폰으로 찍거나 6자리 코드를 넣습니다. 한 번이면 됩니다.
+3. 폰에서 '알림 접근' 을 허용하면 폰에서 나오는 음악도 보입니다. Midias 는 알림 내용을 받지 않습니다.
+
+## 알아 둘 점
+- **곡 주소**: 앱이 곡의 주소를 알려 주지 않으면 받는 기기에 유튜브 뮤직의 공식 검색 화면이 열립니다. 거기서 곡을 한 번 누르면 위치를 맞추고, 주소를 알 수 있으면 기억해 다음부터는 바로 이어집니다. PC 에서는 함께 들어 있는 브라우저 확장 프로그램을 넣으면 주소를 바로 압니다.
+- **폰 화면이 꺼져 있을 때**: Android 는 앱이 뒤에서 다른 앱을 여는 것을 막습니다. '다른 앱 위에 표시' 를 허용하면 바로 열리고, 아니면 알림을 한 번 눌러야 합니다.
+- **폰의 소리 보내기**: Android 10 이상에서 되고, 소리 나누기를 막아 둔 앱은 무음으로 들립니다. 보내는 폰 자신의 소리는 늦출 수 없어 가장 작게 줄여 둡니다.
+- **블루투스 스피커**는 늦게 들릴 수 있습니다. 기기마다 시간을 손으로 앞당길 수 있습니다.
+- 스트리밍을 내려받지 않고, 계정 · 비밀번호를 묻거나 읽지 않습니다.
+
+## 개인 정보
+음악 정보와 소리는 연결한 기기 사이에서만 오가며 암호화됩니다(P-256 · AES-256-GCM). 서버가 없습니다. 인터넷은 켰을 때만 가사(LRCLIB)를 찾는 데 씁니다. 새 버전은 하루에 한 번 kgy9948.github.io 와 GitHub 에서 확인하며, 설정에서 끌 수 있습니다. 앱이 없는 기기의 브라우저로 듣는 기능은 기본으로 꺼져 있고, 켜면 그 소리는 암호화되지 않습니다.
+
+## 명령줄
+`midias status · play · pause · next · seek 1:30 · volume 40 · devices · transfer <어디서> <어디로> · connect start …` — 모두 `--json` 을 붙일 수 있습니다. `midias help` 에 전부 있습니다.
+
+## 빌드
+- Windows: `dotnet build Midias.csproj -c Release` (.NET Framework 4.8)
+- Android: `cd android && ./gradlew assembleRelease`
+- 시험: `tests/unit`, `tests/flow.py`, `tests/sync.py`, `tests/perfect.py` (가짜 마이크와 흉내 낸 방), `tests/stranger.py` (같은 네트워크의 모르는 사람) (스피커로 소리를 내지 않습니다)
+
+문의: kgy9948@naver.com · [X @daenamu_Labs](https://x.com/daenamu_Labs) · MIT License
+
+---
+
+# Midias (English)
+
+See, control and hand over the music on all your devices, on Windows and Android. **[Website](https://kgy9948.github.io/Midias/)** · [Download](../../releases/latest)
+
+- **Now playing**: browser tabs and music apps on PCs, and music apps on phones and tablets, on one page. Play, pause, skip, seek, volume and sleep timer work from any device.
+- **Continue here**: move YouTube Music from the PC to the phone at the same second, and back. YouTube and Spotify links work too. The first device pauses only after playback is confirmed on the second.
+- **MusiConnect**: the sound of one device on up to 8 devices at the same moment, continuously corrected for clock drift and Wi-Fi jitter. Or every device plays its own copy and only the position is aligned.
+- **Lock-screen control** (Android) with notification and volume keys for another device's music.
+- **Mini player, notification area, shortcuts and CLI** (Windows)
+
+**Good to know**: if an app doesn't reveal the song's link, the official YouTube Music search page opens on the receiving device; pick the song once. Android doesn't let apps open other apps from the background, so you either allow “display over other apps” or tap a notification. Sending a phone's sound needs Android 10, and apps that block capture stay silent. Bluetooth speakers can sound late; the timing of each device can be adjusted by hand. Midias never downloads streams and never asks for or reads accounts.
+
+**Privacy**: music info and sound travel only between your paired devices, encrypted (P-256, AES-256-GCM). There is no server. The internet is used only if you turn on lyrics (LRCLIB). New versions are looked up once a day at kgy9948.github.io and GitHub; you can turn that off in settings. Listening in a browser is off by default, and that sound isn't encrypted.

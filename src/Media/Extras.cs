@@ -1,0 +1,69 @@
+// 기억한 짝 · 들은 기록과 통계
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using NowKit;
+
+namespace Midias
+{
+    /// <summary>한 번 확인한 '곡 → 주소' 짝을 기억 (이 PC 에만)</summary>
+    public static class TrackMap
+    {
+        static Dictionary<string, object> _d; static readonly object L = new object(); static string PathOf => Path.Combine(Kit.DataDir, "tracks.json");
+        static Dictionary<string, object> D { get { if (_d == null) try { _d = File.Exists(PathOf) ? MiniJson.Obj(MiniJson.Parse(File.ReadAllText(PathOf, Encoding.UTF8))) : null; } catch { } return _d ?? (_d = new Dictionary<string, object>()); } }
+        public static bool Fill(Track t) { if (t.Yt != null || t.Spotify != null || t.Key.Length < 3) return t.Yt != null || t.Spotify != null; lock (L) { if (!(D.TryGetValue(t.Key, out var v) && v is string s)) return false; t.Yt = Links.YtId(s); t.Spotify = Links.SpotifyUri(s); return t.Yt != null || t.Spotify != null; } }
+        public static void Learn(Track t, string id) { if (t.Key.Length < 3) return; lock (L) { if (id == null) D.Remove(t.Key); else { if (D.Count > 5000) D.Clear(); D[t.Key] = id; } Write(); } }
+        /// <summary>주소까지 아는 곡을 보면 저절로 기억 (다음에 주소를 안 알려 주는 앱에서 듣던 같은 곡을 바로 이어 주려고)</summary>
+        public static void See(Track t) { string id = t.Yt ?? t.Spotify; if (id == null || t.Key.Length < 3) return; lock (L) if (D.ContainsKey(t.Key)) return; Learn(t, id); }
+        public static int Count { get { lock (L) return D.Count; } } public static void Clear() { lock (L) { D.Clear(); Write(); } }
+        static void Write() { try { File.WriteAllText(PathOf, MiniJson.Write(D), new UTF8Encoding(false)); } catch (Exception ex) { Kit.Log("곡 기억 저장 실패: " + ex.Message); } }
+    }
+
+    /// <summary>어떤 기기에서 무엇을 들었는지 (이 PC 에만 저장, 끄고 지울 수 있음)</summary>
+    public static class History
+    {
+        public sealed class Row { public DateTime At; public string Dev, DevName, App, Title, Artist, Album; public double Dur, Heard; }
+        sealed class Cur { public string Key; public Track T; public string App, DevName; public DateTime Start; public double Heard; public long Last; public bool Playing; }
+        static readonly Dictionary<string, Cur> Now = new Dictionary<string, Cur>(); static readonly object L = new object(); static List<Row> _rows; static string PathOf => Path.Combine(Kit.DataDir, "history.jsonl"); public static event Action Changed;
+        public static bool On => Kit.GetBool("history", true);
+        /// <summary>기기의 재생 상태가 바뀔 때마다. 30초 이상(짧은 곡은 절반) 들은 것만 남김</summary>
+        public static void See(string dev, string devName, Play p)
+        {
+            lock (L)
+            {
+                long t = Mono.True; Now.TryGetValue(dev, out var c); if (c != null && c.Playing) c.Heard += Math.Min(3600, (t - c.Last) / 1e9); if (c != null) { c.Last = t; }
+                string k = p == null ? null : p.T.Key + "@" + p.App; if (c != null && c.Key != k) { Close(dev, c); Now.Remove(dev); c = null; }
+                if (p == null || !On) return; if (c == null) { if (!p.Playing) return; Now[dev] = c = new Cur { Key = k, T = p.T, App = p.AppName, DevName = devName, Start = DateTime.Now, Last = t }; }
+                c.Playing = p.Playing; if (p.T.Dur > 0) c.T = p.T;
+            }
+        }
+        static void Close(string dev, Cur c)
+        {
+            double need = c.T.Dur > 0 ? Math.Min(30, c.T.Dur / 2) : 30; if (c.Heard < need || !On) return; var r = new Row { At = c.Start, Dev = dev, DevName = c.DevName, App = c.App, Title = c.T.Title, Artist = c.T.Artist, Album = c.T.Album, Dur = c.T.Dur, Heard = Math.Round(c.Heard) };
+            Rows.Add(r); try { File.AppendAllText(PathOf, Js(r) + "\n", new UTF8Encoding(false)); } catch (Exception ex) { Kit.Log("기록 저장 실패: " + ex.Message); } ThreadPool.QueueUserWorkItem(_ => Changed?.Invoke());
+        }
+        static string Js(Row r) => MiniJson.Write(MiniJson.O("at", r.At.ToString("s"), "dev", r.Dev, "name", r.DevName, "app", r.App, "title", r.Title, "artist", r.Artist, "album", r.Album, "dur", Math.Round(r.Dur), "heard", r.Heard));
+        public static void Flush() { lock (L) { foreach (var kv in Now.ToList()) { if (kv.Value.Playing) kv.Value.Heard += (Mono.True - kv.Value.Last) / 1e9; Close(kv.Key, kv.Value); } Now.Clear(); } }
+        static List<Row> Rows
+        {
+            get
+            {
+                if (_rows != null) return _rows; var l = new List<Row>();
+                try { if (File.Exists(PathOf)) foreach (var s in File.ReadLines(PathOf, Encoding.UTF8).Reverse().Take(20000).Reverse()) { try { var o = MiniJson.Parse(s); l.Add(new Row { At = DateTime.Parse(MiniJson.Str(o, "at"), CultureInfo.InvariantCulture), Dev = MiniJson.Str(o, "dev"), DevName = MiniJson.Str(o, "name"), App = MiniJson.Str(o, "app"), Title = MiniJson.Str(o, "title"), Artist = MiniJson.Str(o, "artist"), Album = MiniJson.Str(o, "album"), Dur = MiniJson.Num(o, 0, "dur"), Heard = MiniJson.Num(o, 0, "heard") }); } catch { } } } catch { }
+                return _rows = l;
+            }
+        }
+        public static List<Row> All() { lock (L) return Rows.ToList(); }
+        public static void Clear() { lock (L) { _rows = new List<Row>(); Now.Clear(); try { File.Delete(PathOf); } catch { } } Changed?.Invoke(); }
+        public static void Demo(IEnumerable<Row> r) { lock (L) _rows = r.ToList(); }
+        public sealed class Top { public string Name; public int Count; public double Sec; }
+        public static List<Top> Best(IEnumerable<Row> rows, Func<Row, string> by, int n) => rows.Where(r => !string.IsNullOrWhiteSpace(by(r))).GroupBy(by).Select(g => new Top { Name = g.Key, Count = g.Count(), Sec = g.Sum(x => x.Heard) }).OrderByDescending(x => x.Sec).Take(n).ToList();
+    }
+}

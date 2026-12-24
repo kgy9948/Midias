@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 창 없이 도는 단위 시험: dotnet run (tests/unit) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><ApplicationManifest>..\..\app.manifest</ApplicationManifest><TargetFramework>net48</TargetFramework><LangVersion>latest</LangVersion><Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks><AssemblyName>Midias.Tests</AssemblyName><RootNamespace>Midias.Tests</RootNamespace>
+    <PlatformTarget>AnyCPU</PlatformTarget><Prefer32Bit>false</Prefer32Bit><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>CS0649;CS0169</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Windows.SDK.Contracts" Version="10.0.19041.2" />
+    <PackageReference Include="Concentus" Version="2.2.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" /><Reference Include="System.Drawing" /><Reference Include="System.Net.Http" /><Reference Include="System.Security" /><Reference Include="System.Management" /><Reference Include="System.IO.Compression" /><Reference Include="System.IO.Compression.FileSystem" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="..\..\src\Core\*.cs;..\..\src\Sync\*.cs;..\..\src\Audio\*.cs;..\..\src\Kit\*.cs;..\..\src\Media\Links.cs;..\..\src\Media\Smtc.cs;..\..\src\Media\Position.cs;..\..\src\Media\Lyrics.cs" LinkBase="src" />
+  </ItemGroup>
+</Project>
