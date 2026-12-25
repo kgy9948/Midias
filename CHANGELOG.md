@@ -1,5 +1,13 @@
 # 변경 내역
 
+## 0.10.1 (2026-12-25)
+- 창을 최대화 · 최소화했다가 돌아올 때마다 높이가 늘어 아래쪽이 화면 밖으로 밀리던 문제를 고쳤습니다 (PC)
+- 앱 안에서 업데이트하면 지금 쓰는 Midias 가 그 자리에서 바뀝니다. 모든 사용자용으로 폴더를 직접 골라 설치했을 때 사용자 폴더에 하나 더 깔리고 쓰던 것은 옛 버전으로 남던 문제를 고쳤습니다 (PC)
+
+---
+- The window no longer grows each time it returns from maximised or minimised, which pushed its lower part off the screen (PC)
+- Updating from inside the app now replaces the Midias you use. If it was installed for all users in a folder of your choice, a second copy went into your user folder and the one in use stayed old (PC)
+
 ## 0.10.0 (2026-12-25)
 - **자기 전** ('지금 재생' 위쪽, 폰 포함): 고른 기기들의 소리를 서서히 줄이다가 함께 멈춥니다. 시간은 기기마다 스스로 재기 때문에 폰 화면이 꺼져 있거나 도중에 연결이 끊겨도 멈춥니다. 답이 없던 기기는 이름으로 알려 주고, 다시 연결되면 남은 시간으로 부탁합니다. 줄어드는 동안 볼륨을 올리면 모두 10분 미루고, 멈춘 뒤 볼륨은 원래대로 돌려 놓습니다
 - **오늘의 줄**: 오늘과 어제 어느 기기에서 무엇을 들었는지 한 줄로 보고, 아무 곡이나 듣던 자리부터 이어 듣습니다. 폰도 이제 들은 곡을 자기 안에만 남깁니다 (설정에서 끌 수 있음). 밖에서 폰으로 들은 것도 다시 연결되면 PC 에 보입니다
