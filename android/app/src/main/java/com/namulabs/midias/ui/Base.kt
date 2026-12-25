@@ -52,7 +52,7 @@ fun Root() {
     val ctx = LocalContext.current; val items = listOf(NavItem("now", Icons.Outlined.MusicNote, t("지금 재생", "Playing")), NavItem("connect", Icons.Outlined.SpeakerGroup, "MusiConnect", if (Hub.rev >= 0 && (Hub.jam != null || Hub.guest != null)) "" else null), NavItem("devices", Icons.Outlined.Devices, t("기기", "Devices")), NavItem("settings", Icons.Outlined.Settings, t("설정", "Settings")))
     BackHandler(Ui.tab != "now") { Ui.tab = "now" }
     Box(Modifier.fillMaxSize().imePadding()) {
-        NowScaffold(items, Ui.tab, { Ui.tab = it }, hide = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0) { when (Ui.tab) { "connect" -> ConnectScreen(); "devices" -> DevicesScreen(); "settings" -> SettingsScreen(); else -> NowScreen() } }
+        NowScaffold(items, if (Ui.tab == "today") "now" else Ui.tab, { Ui.tab = it }, hide = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0) { when (Ui.tab) { "connect" -> ConnectScreen(); "today" -> TodayScreen(); "devices" -> DevicesScreen(); "settings" -> SettingsScreen(); else -> NowScreen() } }
         Hub.toast?.let { s -> LaunchedEffect(s) { delay(4200); if (Hub.toast == s) Hub.toast = null }; val l = LocalLook.current
             Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 164.dp).widthIn(max = 520.dp).clip(l.btn).background(l.text).clickable { Hub.toast = null }.semantics { liveRegion = LiveRegionMode.Polite }.padding(horizontal = 18.dp, vertical = 13.dp)) { Text(s, color = l.window, fontSize = 14.sp, lineHeight = 19.sp) } }
     }

@@ -5,6 +5,10 @@
 - **지금 재생**: PC 의 브라우저 탭 · 음악 앱과 폰 · 태블릿의 음악 앱에서 무엇이 나오는지 한 화면에 보입니다. 어느 기기에서든 재생 · 멈춤 · 이전/다음 · 위치 · 볼륨 · 취침 타이머를 조작합니다.
 - **여기서 이어 듣기**: PC 에서 듣던 유튜브 뮤직을 폰에서 같은 초부터 이어 듣고, 거꾸로도 됩니다. 유튜브 · 스포티파이 링크도 됩니다. 받은 쪽에서 재생이 확인된 뒤에만 원래 기기를 멈춥니다.
 - **MusiConnect**: 한 기기의 소리를 최대 8대에서 같은 순간에 재생합니다. 기기 시계의 차이와 Wi-Fi 의 흔들림을 계속 바로잡습니다. 소리를 보내지 않고 각자 자기 앱으로 같은 곡을 맞춰 듣는 방식도 있습니다.
+- **자기 전**: 고른 기기들의 소리를 서서히 줄이다가 함께 멈춥니다. 폰 화면이 꺼져 있거나 연결이 끊겨도 각자 멈추고, 답이 없던 기기는 이름으로 알려 줍니다.
+- **오늘의 줄**: 오늘 어느 기기에서 무엇을 들었는지 한 줄로 보고, 아무 곡이나 듣던 자리부터 이어 듣습니다.
+- **이어 듣기 규칙 · 소리 기억**: 이어폰을 끼거나 뺄 때 음악을 어디로 옮길지 정해 두고, 장치마다 늘 듣던 볼륨으로 맞춥니다.
+- **가사** (Windows): 노래에 맞춰 넘기고, 시각이 없는 가사에는 들으면서 직접 시각을 넣습니다.
 - **잠금 화면 조작** (Android): 다른 기기의 음악을 알림 · 잠금 화면 · 볼륨 단추로 다룹니다.
 - **작은 플레이어 · 알림 영역 · 단축키 · CLI** (Windows)
 
@@ -21,15 +25,15 @@
 - 스트리밍을 내려받지 않고, 계정 · 비밀번호를 묻거나 읽지 않습니다.
 
 ## 개인 정보
-음악 정보와 소리는 연결한 기기 사이에서만 오가며 암호화됩니다(P-256 · AES-256-GCM). 서버가 없습니다. 인터넷은 켰을 때만 가사(LRCLIB)를 찾는 데 씁니다. 새 버전은 하루에 한 번 kgy9948.github.io 와 GitHub 에서 확인하며, 설정에서 끌 수 있습니다. 앱이 없는 기기의 브라우저로 듣는 기능은 기본으로 꺼져 있고, 켜면 그 소리는 암호화되지 않습니다.
+음악 정보와 소리는 연결한 기기 사이에서만 오가며 암호화됩니다(P-256 · AES-256-GCM). 서버가 없습니다. 들은 기록은 기기마다 자기 안에만 남고 끌 수 있으며, 짝지은 기기가 '오늘의 줄' 을 열 때만 지난 하루치를 보여 줍니다. 인터넷은 켰을 때만 가사(LRCLIB)를 찾는 데 씁니다. 새 버전은 하루에 한 번 kgy9948.github.io 와 GitHub 에서 확인하며, 설정에서 끌 수 있습니다. 앱이 없는 기기의 브라우저로 듣는 기능은 기본으로 꺼져 있고, 켜면 그 소리는 암호화되지 않습니다.
 
 ## 명령줄
-`midias status · play · pause · next · seek 1:30 · volume 40 · devices · transfer <어디서> <어디로> · connect start …` — 모두 `--json` 을 붙일 수 있습니다. `midias help` 에 전부 있습니다.
+`midias status · play · pause · next · seek 1:30 · volume 40 · devices · transfer <어디서> <어디로> · night 30 · today · connect start …` — 모두 `--json` 을 붙일 수 있습니다. `midias help` 에 전부 있습니다.
 
 ## 빌드
 - Windows: `dotnet build Midias.csproj -c Release` (.NET Framework 4.8)
 - Android: `cd android && ./gradlew assembleRelease`
-- 시험: `tests/unit`, `tests/flow.py`, `tests/sync.py`, `tests/perfect.py` (가짜 마이크와 흉내 낸 방), `tests/stranger.py` (같은 네트워크의 모르는 사람) (스피커로 소리를 내지 않습니다)
+- 시험: `tests/unit`, `tests/flow.py`, `tests/sync.py`, `tests/perfect.py` (가짜 마이크와 흉내 낸 방), `tests/stranger.py` (같은 네트워크의 모르는 사람), `tests/night.py` (자기 전 · 규칙 · 방장), `tests/room.py`, `tests/newgui.py`, `tests/phonenight.py` (스피커로 소리를 내지 않습니다)
 
 문의: kgy9948@naver.com · [X @daenamu_Labs](https://x.com/daenamu_Labs) · MIT License
 
@@ -42,9 +46,13 @@ See, control and hand over the music on all your devices, on Windows and Android
 - **Now playing**: browser tabs and music apps on PCs, and music apps on phones and tablets, on one page. Play, pause, skip, seek, volume and sleep timer work from any device.
 - **Continue here**: move YouTube Music from the PC to the phone at the same second, and back. YouTube and Spotify links work too. The first device pauses only after playback is confirmed on the second.
 - **MusiConnect**: the sound of one device on up to 8 devices at the same moment, continuously corrected for clock drift and Wi-Fi jitter. Or every device plays its own copy and only the position is aligned.
+- **Bedtime**: fades the chosen devices out and stops them together. Each one stops by itself even with the phone's screen off or without a connection, and devices that didn't answer are named.
+- **Today's line**: what you heard on which device today; any song goes on from where you left off.
+- **Continue rules and usual volume**: decide where the music goes when headphones come and go, at the volume you usually use there.
+- **Lyrics** (Windows) that follow the song; time lyrics without timestamps yourself while listening.
 - **Lock-screen control** (Android) with notification and volume keys for another device's music.
 - **Mini player, notification area, shortcuts and CLI** (Windows)
 
 **Good to know**: if an app doesn't reveal the song's link, the official YouTube Music search page opens on the receiving device; pick the song once. Android doesn't let apps open other apps from the background, so you either allow “display over other apps” or tap a notification. Sending a phone's sound needs Android 10, and apps that block capture stay silent. Bluetooth speakers can sound late; the timing of each device can be adjusted by hand. Midias never downloads streams and never asks for or reads accounts.
 
-**Privacy**: music info and sound travel only between your paired devices, encrypted (P-256, AES-256-GCM). There is no server. The internet is used only if you turn on lyrics (LRCLIB). New versions are looked up once a day at kgy9948.github.io and GitHub; you can turn that off in settings. Listening in a browser is off by default, and that sound isn't encrypted.
+**Privacy**: music info and sound travel only between your paired devices, encrypted (P-256, AES-256-GCM). There is no server. The listening history stays on each device, can be turned off, and paired devices see only the last day when you open Today's line. The internet is used only if you turn on lyrics (LRCLIB). New versions are looked up once a day at kgy9948.github.io and GitHub; you can turn that off in settings. Listening in a browser is off by default, and that sound isn't encrypted.

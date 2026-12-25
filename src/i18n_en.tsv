@@ -458,3 +458,132 @@ MusiConnect 완벽한 싱크	Perfect sync for MusiConnect
 그 기기의 설정 › 실험실에서 '완벽한 싱크' 를 켜고 마이크를 허용해 주세요.	On that device, turn on “Perfect sync” in Settings › Labs and allow the microphone.
 그 폰에서 Midias 를 화면에 띄워 둔 채로 다시 해 주세요.	Keep Midias open on that phone's screen and try again.
 블루투스	Bluetooth
+지금은 방장이 아닙니다.	You're not the DJ right now.
+제목만 적힌 신청 곡은 주인 기기에서 골라야 합니다.	A request with only a title has to be picked on the host device.
+주인이 자기 음악 파일을 틀고 있어 링크를 열 수 없습니다.	The host is playing its own music files, so links can't be opened.
+그 기기의 Midias 를 0.10.0 으로 올려야 방장을 맡길 수 있습니다.	That device needs Midias 0.10.0 to be the DJ.
+그 기기의 Midias 가 예전 버전이라 소리 크기를 잴 수 없습니다. 업데이트하거나 다른 마이크를 골라 주세요.	Midias on that device is too old to measure loudness. Update it or pick another microphone.
+걸어 둔 '자기 전' 이 없습니다.	No bedtime timer is set.
+설정 › 실험실에서 '방 소리 맞추기' 를 먼저 켜 주세요.	Turn on "Even out the room" in Settings › Labs first.
+{0}에서 늘 듣던 볼륨 {1}에 맞췄습니다.	Set to {1}, your usual volume on {0}.
+소리를 다시 올려서 10분 뒤로 미뤘습니다	You turned the volume up, so stopping is put off by 10 minutes
+자기 전	Bedtime
+곧 멈춥니다: {0}	Stopping soon: {0}
+{0}분 뒤에 멈춥니다: {1}	Stops in {0} min: {1}
+답을 기다리는 중: {0}	Waiting for an answer: {0}
+답이 없는 기기: {0}	Didn't answer: {0}
+연결되지 않은 기기: {0} (다시 연결되면 부탁합니다)	Not connected: {0} (asked as soon as it's back)
+조작을 허용하지 않은 기기: {0}	Doesn't allow control: {0}
+{0}에 멈췄습니다: {1}	Stopped at {0}: {1}
+타이머는 걸었지만 끝난 뒤 답이 없는 기기: {0}	Timer was set, but no answer afterwards: {0}
+멈추지 않은 기기: {0}	Didn't stop: {0}
+끝까지 답이 없던 기기: {0}	Never answered: {0}
+번호	No.
+들은 곳	Resume at
+낮	Day
+밤	Night
+앱	App
+night <분> [--to all|<기기,기기>] [--fade 180]	night <minutes> [--to all|<device,device>] [--fade 180]
+자기 전: 여러 기기를 함께 줄이고 멈추기 (--fade 초)	Bedtime: fade and stop several devices together (--fade in seconds)
+누가 답했는지 · 미루기 · 끄기	Who answered · put off · turn off
+today [--ago 1] | today continue <번호> [--start]	today [--ago 1] | today continue <no.> [--start]
+오늘의 줄 · 듣던 자리부터 이어 듣기	Today's line · continue where you left off
+이어 듣기 규칙 · 기억한 볼륨	Continue rules · remembered volumes
+connect dj <기기 | off>	connect dj <device | off>
+방장 맡기기 · 되찾기	Hand over the DJ role · take it back
+내가 방장일 때 조작 · 돌려주기	Controls while you're the DJ · give it back
+connect even [--mic <기기>] | even undo	connect even [--mic <device>] | even undo
+방 소리 맞추기 · 되돌리기 (실험실)	Even out the room · undo (Labs)
+지운 기기	a removed device
+{0} 듣기 시작하면 재생 중인 기기의 음악 가져오기	When listening starts on {0}, take over from whichever device is playing
+{0} 듣기 시작하면 {1}의 음악 가져오기	When listening starts on {0}, take over from {1}
+{0} 빼면 {1} 보내기	When {0} is unplugged, send the music to {1}
+{0} 빼면 멈추기	When {0} is unplugged, pause
+{0}시~{1}시	{0}:00–{1}:00
+{0} 듣기 시작해서 {1}의 음악을 가져왔습니다	Listening started on {0}, so the music came over from {1}
+이어 듣기 규칙	Continue rules
+{0} 뺐지만 보낼 기기가 연결돼 있지 않아 멈췄습니다	{0} was unplugged, but the other device isn't connected, so the music is paused
+{0} 빼서 멈췄습니다	{0} was unplugged, so the music is paused
+{0} 빼서 {1} 보냈습니다	{0} was unplugged, so the music moved to {1}
+가사에 시각 넣기	Time the lyrics
+한 줄 뒤로	Back one line
+그만	Stop
+이 줄이 지금 들립니다 (싱크 맞추기)	I hear this line now (align)
+지금 들리는 곳과 10초 넘게 떨어진 줄입니다. 들리는 줄이 맞는지 봐 주세요. 가사가 다른 버전이면 ⋯ 에서 바꿀 수 있습니다.	This line is more than 10 seconds away from what is playing. Check that it's the line you hear. If the lyrics belong to another version, choose one under ⋯.
+이 줄부터 듣기	Play from this line
+가사 폴더에 저장하지 못했습니다.	Couldn't save to the lyrics folder.
+이 줄이 들리기 시작할 때 Space 나 클릭	Press Space or click when this line starts
+줄마다 시각 새로 넣기	Time every line yourself
+내가 넣은 시각 지우기	Remove my timing
+방장 되찾기	Take the DJ role back
+방장 맡기기	Make DJ
+방장 맡기기 (그 기기의 Midias 를 업데이트해 주세요)	Make DJ (update Midias on that device)
+{0}에 방장을 맡겼습니다. 재생 조작과 신청 곡을 다룰 수 있습니다.	{0} is the DJ now and can control playback and requests.
+방장	DJ
+방 소리 맞추기	Even out the room
+맞추기 전 볼륨으로	Back to the old volumes
+{0} 대신 재생을 맡고 있습니다	You're in charge of the music for {0}
+이 곡 틀기	Play this
+제목만 있음	Title only
+방장 돌려주기	Give the DJ role back
+재생 · 멈춤 · 이전/다음 곡과 신청 곡을 다룹니다. 제목만 적힌 신청은 주인 기기에서 골라야 합니다.	You control play, pause, skip and requests. Requests with only a title have to be picked on the host device.
+음악을 들을 자리에 마이크가 있는 기기를 두고 골라 주세요. 기기마다 '삑' 소리가 세 번 나고 10초쯤 걸립니다. 폰의 마이크는 그 폰에서 '완벽한 싱크' 를 켜 두어야 쓸 수 있습니다.	Put a device with a microphone where you listen and pick it. Each device beeps three times; it takes about 10 seconds. To use a phone's microphone, turn on "Perfect sync" on that phone.
+가장 작게 들림 · 볼륨 {0}	Quietest · volume {0}
+{0} dB 크게 들려서 볼륨을 {1}까지 낮춤	{0} dB louder, volume lowered to {1}
+차이가 너무 큰 기기가 있습니다. 가장 작게 들리는 기기의 소리를 키우고 다시 재면 더 고르게 맞습니다.	The difference is too large for one of them. Turn up the quietest device and measure again for a better match.
+방 소리를 맞췄습니다	The room is evened out
+여러 기기를 함께 (자기 전)…	Several devices together (Bedtime)…
+자기 전…	Bedtime…
+오늘의 줄	Today's line
+10분 더	10 more minutes
+되돌렸습니다.	Undone.
+고른 기기의 소리를 서서히 줄이다가 함께 멈춥니다. 시간은 기기마다 스스로 재기 때문에 도중에 연결이 끊겨도 멈춥니다.	The chosen devices fade out and stop together. Each one keeps its own clock, so it stops even if the connection drops.
+언제	When
+{0}분 뒤	In {0} min
+멈추는 때	Stop
+줄이지 않고 멈추기	No fade
+{0}분 동안	Over {0} min
+소리 줄이기	Fade out
+어느 기기	Which devices
+연결되면 부탁	asked when it connects
+예전 버전: 끝에서 짧게 줄임	older version: short fade
+줄어드는 동안 어느 기기에서든 볼륨을 올리면 아직 안 자는 것으로 보고 모두 10분 미룹니다. 멈춘 뒤 볼륨은 원래대로 돌려 놓습니다.	If you turn the volume up on any of them during the fade, you're still awake: all of them wait 10 more minutes. The volume goes back to normal after stopping.
+시작	Start
+멈출 기기를 하나 이상 골라 주세요.	Pick at least one device.
+어디서 무엇을 들었는지 보고, 듣던 자리부터 이어 듣습니다	What you heard where, and on from where you left off
+어제	Yesterday
+다른 기기에서…	On another device…
+처음부터	From the start
+{0}에서 여는 중…	Opening on {0}…
+오늘은 아직 남은 곡이 없습니다. 30초 넘게 들은 곡부터 보입니다.	Nothing yet today. Songs show up after 30 seconds of listening.
+어제 남은 곡이 없습니다.	Nothing was recorded yesterday.
+곡을 하나 골라 주세요. ← → 키로도 옮길 수 있습니다.	Pick a song. The ← → keys work too.
+지금 듣는 중	playing now
+{0}까지 들음	heard up to {0}
+처음부터 재생	plays from the start
+이 PC 의 소리 장치가 바뀔 때 할 일	What to do when this PC's output changes
+규칙 지우기: {0}	Remove rule: {0}
+예: 무선 헤드폰으로 듣기 시작하면 폰에서 듣던 곡을 이 PC 로 가져오고, 헤드폰을 빼면 거실 태블릿으로 보냅니다. 옮긴 까닭은 '지금 재생' 에 보이고 2분 동안 되돌릴 수 있습니다.	Example: when you start listening on wireless headphones, the song from your phone comes to this PC; when you take them off, it moves to the living room tablet. "Now playing" shows why it moved, and you can undo it for 2 minutes.
+규칙 더하기…	Add a rule…
+이럴 때	When this happens
+이어폰으로 듣기 시작하면	Listening starts on headphones
+이어폰을 빼면	Headphones are unplugged
+아무 이어폰이나	Any headphones
+어떤 이어폰	Which headphones
+{0}시	{0}:00
+시간대	Between
+이렇게	Do this
+재생 중인 기기의 음악 가져오기	Take over from whichever device is playing
+{0}의 음악 가져오기	Take over from {0}
+이 PC 의 음악 멈추기	Pause this PC
+{0} 보내기	Send to {0}
+더하기	Add
+기기별 소리 기억	Usual volume
+다른 기기에서 이어 들을 때, 이 PC 에서 늘 듣던 볼륨으로 맞추기	When music moves here, use the volume you usually listen at
+같은 볼륨으로 1분 넘게 들으면 스피커 · 이어폰마다 기억합니다. 밤(22시~7시)에는 따로 기억하고, 크게 할 때는 천천히 올립니다. 폰과 태블릿은 각자 기억합니다.	Listening at one volume for over a minute saves it for that speaker or headphones. Nights (22:00–7:00) are kept separately, and raising is gradual. Phones and tablets keep their own.
+기억한 볼륨 지우기	Forget the volumes
+MusiConnect 에서 마이크를 둔 자리에 모든 기기가 비슷한 크기로 들리게 볼륨을 고릅니다. 짧은 '삑' 소리의 크기로 재기 때문에 저음이 센 스피커는 귀로 한 번 더 맞춰야 할 수 있습니다.	Sets the volumes in MusiConnect so that all devices sound about equally loud where the microphone is. It measures short beeps, so speakers with strong bass may need a touch by ear.
+곡 사이 빈틈 없애기	No gaps between songs
+MusiConnect 로 내 음악 파일을 들을 때, 곡 앞뒤의 무음을 최대 10초까지 건너뛰어 바로 이어 줍니다. 일부러 넣은 침묵도 건너뜁니다. 다른 앱의 재생에는 쓰지 못합니다.	When MusiConnect plays your own music files, up to 10 seconds of silence at the start and end of each song is skipped. Silence that belongs there is skipped too. It can't work for other apps.
+connect volume <0-100> | offset <ms | +1 | -1> [--device <기기>]	connect volume <0-100> | offset <ms | +1 | -1> [--device <device>]
+connect clicks on|off | watch [off] [--mic <기기>]	connect clicks on|off | watch [off] [--mic <device>]

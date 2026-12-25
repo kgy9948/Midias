@@ -58,9 +58,10 @@ object Ear {
     }
     fun measure(mono: FloatArray, timeOf: (Double) -> Double, at: Double, gap: Double, n: Int): List<DoubleArray> {
         val t0 = timeOf(0.0); val per = (timeOf(48000.0) - t0) / 48000; val win = minOf(43200.0, (gap - 1.2e8) * 48e-6).toInt()
-        return (0 until n).map { k -> val c = (at + k * gap - t0) / per; val r = find(mono, (c - 4800).toInt(), (c + win - Chirp.LEN).toInt()); if (r == null) doubleArrayOf(0.0, 0.0) else doubleArrayOf((timeOf(r[0]) - (at + k * gap)) / 1e6, r[1]) }
+        return (0 until n).map { k -> val c = (at + k * gap - t0) / per; val r = find(mono, (c - 4800).toInt(), (c + win - Chirp.LEN).toInt()); if (r == null) doubleArrayOf(0.0, 0.0, 0.0) else doubleArrayOf((timeOf(r[0]) - (at + k * gap)) / 1e6, r[1], r[2]) }
     }
-    /** 녹음에서 처프를 찾음 (PC Chirp.Find 와 같음). FFT 로 견줌 */
+    private val POWER by lazy { (0 until Chirp.LEN).sumOf { val v = Chirp.at(it.toDouble()); v * v } }
+    /** 녹음에서 처프를 찾음 (PC Chirp.Find 와 같음). FFT 로 견줌. [자리, 또렷함, 들린 크기(낸 소리 그대로면 1)] */
     fun find(mono: FloatArray, from0: Int, to0: Int): DoubleArray? {
         val from = maxOf(0, from0); val to = minOf(mono.size - Chirp.LEN, to0); if (to <= from) return null; val cnt = to - from; var n = 1; while (n < cnt + 2 * Chirp.LEN) n = n shl 1
         val re = DoubleArray(n); val im = DoubleArray(n); for (i in 0 until cnt + Chirp.LEN) re[i] = mono[from + i].toDouble(); for (i in 0 until Chirp.LEN) im[i] = 0.0
@@ -69,7 +70,7 @@ object Ear {
         var bi = 0; for (k in 0 until cnt) if (c[k] > c[bi]) bi = k; val best = c[bi]
         for (k in maxOf(1, bi - 576) until bi) if (c[k] > best * 0.55 && c[k] >= c[k - 1] && c[k] >= c[k + 1]) { var m = k; for (j in k until minOf(k + 24, cnt)) if (c[j] > c[m]) m = j; bi = m; break }
         var sum = 0.0; var m = 0; for (k in 0 until cnt) if (abs(k - bi) > 1500) { sum += c[k] * c[k]; m++ }; val q = if (m > 0) best / maxOf(1e-9, sqrt(sum / m) * 4) else 0.0; var f = 0.0
-        if (bi > 0 && bi < cnt - 1) { val den = c[bi - 1] - 2 * c[bi] + c[bi + 1]; if (abs(den) > 1e-12) f = 0.5 * (c[bi - 1] - c[bi + 1]) / den }; return doubleArrayOf(from + bi + f, q)
+        if (bi > 0 && bi < cnt - 1) { val den = c[bi - 1] - 2 * c[bi] + c[bi + 1]; if (abs(den) > 1e-12) f = 0.5 * (c[bi - 1] - c[bi + 1]) / den }; return doubleArrayOf(from + bi + f, q, best / POWER)
     }
     /** at + k*gap 에 냈다는 소리들이 몇 ms 뒤에 들렸는지. 이 스레드에서 끝날 때까지 기다림 */
     fun listen(at: Double, gap: Double, n: Int, toHost: (Double) -> Double): List<DoubleArray> {

@@ -39,6 +39,7 @@ object Kv {
     fun str(k: String, d: String = ""): String = sp.getString(k, d) ?: d
     fun int(k: String, d: Int) = sp.getInt(k, d)
     fun bool(k: String, d: Boolean) = sp.getBoolean(k, d)
+    fun keys(prefix: String) = sp.all.keys.filter { it.startsWith(prefix) }
     fun set(k: String, v: Any?) { sp.edit().apply { when (v) { null -> remove(k); is String -> putString(k, v); is Int -> putInt(k, v); is Boolean -> putBoolean(k, v); else -> error(k) } }.apply(); tick++ }
 }
 

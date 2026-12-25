@@ -25,10 +25,10 @@ if __name__ == '__main__':
         end = time.time() + secs; seen = {c}; k = 0; idle = []
         while time.time() < end:
             k += 1
-            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as x: x.sendto(json.dumps(dict(t='hi', app='midias', id='near-%08d' % (k // 6 % 7), name='폰 %d' % (k // 6 % 7), kind='phone', port=5, ver='1')).encode(), ('127.0.0.1', 47651))
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as x: x.sendto(json.dumps(dict(t='hi', app='midias', id='near-%08d' % (k // 6 % 7), name='폰 %d' % (k // 6 % 7), kind='phone', port=5, ver='1')).encode(), ('127.0.0.1', at(47651)))
             try:
-                if k % 3 == 0: hello(47650, 'auth', 'phone-%08d' % k)[0].close()
-                if k % 5 == 0: s, r = hello(47650, 'pake', 'phone-%08d' % k, p=b64(G)); idle.append(s)
+                if k % 3 == 0: hello(at(47650), 'auth', 'phone-%08d' % k)[0].close()
+                if k % 5 == 0: s, r = hello(at(47650), 'pake', 'phone-%08d' % k, p=b64(G)); idle.append(s)
                 if len(idle) > 6: idle.pop(0).close()
             except (OSError, EOFError): pass
             v = A.shown()

@@ -56,9 +56,17 @@ namespace Midias.Sync
         public static List<double[]> Measure(float[] mono, Func<double, double> timeOf, double at, double gap, int n)
         {
             double t0 = timeOf(0), per = (timeOf(48000) - t0) / 48000; int win = (int)Math.Min(43200, (gap - 1.2e8) * 48e-6); var r = new List<double[]>();
-            for (int k = 0; k < n; k++) { double c = (at + k * gap - t0) / per; double p = Chirp.Find(mono, (int)(c - 4800), (int)(c + win - Chirp.Len), out double q); r.Add(new[] { double.IsNaN(p) ? 0 : (timeOf(p) - (at + k * gap)) / 1e6, double.IsNaN(p) ? 0 : q }); }
+            for (int k = 0; k < n; k++) { double c = (at + k * gap - t0) / per; double p = Chirp.Find(mono, (int)(c - 4800), (int)(c + win - Chirp.Len), out double q, out double lv); r.Add(new[] { double.IsNaN(p) ? 0 : (timeOf(p) - (at + k * gap)) / 1e6, double.IsNaN(p) ? 0 : q, double.IsNaN(p) ? 0 : Math.Round(lv, 6) }); }
             return r;
         }
+        /// <summary>기기마다 들린 크기의 가운데 값 (또렷하게 들은 것만, 못 들었으면 0). 0.9.x 의 폰 · PC 마이크는 크기를 보내지 않으므로 null</summary>
+        public static double[] Levels(List<double[]> r, int devs)
+        {
+            if (r.Any(x => x.Length < 3)) return null; var o = new double[devs]; for (int d = 0; d < devs; d++) { var v = r.Where((x, i) => i % devs == d && x[1] >= MinQ && x[2] > 0).Select(x => x[2]).OrderBy(x => x).ToList(); if (v.Count >= 2) o[d] = v[v.Count / 2]; } return o;
+        }
+        public const int LowVol = 25;
+        /// <summary>가장 작게 들린 기기에 맞춘 볼륨 (볼륨 v 의 소리 크기는 (v/100)²). 너무 작은 기기 하나 때문에 모두 조용해지지 않게 25 아래로는 낮추지 않음</summary>
+        public static int[] Even(double[] level) { double min = level.Where(x => x > 0).DefaultIfEmpty(0).Min(); return level.Select(x => x <= 0 ? -1 : (int)Math.Round(Math.Max(LowVol, 100 * Math.Sqrt(min / x)))).ToArray(); }
         public const double MinQ = 1.5, Agree = 1.0;
         /// <summary>여러 번 잰 값(기기 0,1,…,n-1,0,1,… 순서) → 기기마다 [가운데 값, 흩어짐]. 서로 1 ms 안에서 맞는 값이 절반을 넘지 않으면 NaN</summary>
         public static double[][] Settle(List<double[]> r, int devs)

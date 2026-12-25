@@ -1,16 +1,32 @@
 """두 대의 Midias(PC)를 127.0.0.1 에서 따로 켜서 시험하는 도우미. 스피커로 소리를 내지 않고(가상 장치 → 파일), 사용자의 진짜 재생은 읽지 않음(가짜 재생).
    MIDIAS_APP = 빌드 폴더, MIDIAS_WORK = 시험 폴더"""
-import json, os, shutil, subprocess, time, sys
+import json, os, random, re, shutil, socket, subprocess, time, sys
 import numpy as np
 APP = os.environ.get('MIDIAS_APP'); WORK = os.environ.get('MIDIAS_WORK')
 NOWIN = 0x08000000
+# 시험에 적힌 47xxx 는 이름표일 뿐이고, 실제로는 이번에 비어 있는 자리로 옮겨 씀 → 설치해서 쓰는 Midias(47640 · 47641 …)나 함께 도는 다른 시험과 부딪치지 않음
+def _free(n):
+    for k in (socket.SOCK_STREAM, socket.SOCK_DGRAM):
+        with socket.socket(socket.AF_INET, k) as x:
+            x.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            try: x.bind(('127.0.0.1', n))
+            except OSError: return False
+    return True
+def _base():
+    for _ in range(200):
+        b = random.randrange(21000, 44000, 500)
+        if all(_free(b + i) for i in range(0, 500, 1)): return b
+    raise SystemExit('no free ports')
+BASE = _base()
+def at(n): return BASE + n - 47500 if 47500 <= n < 48000 else n
+def _arg(a): return re.sub(r'(?<=127\.0\.0\.1:)47[5-9]\d\d\b', lambda m: str(at(int(m[0]))), str(a))
 def media(title, artist, dur=200, pos=30, play=True, yt=None, app='chrome', sid='s1'):
     t = {'title': title, 'artist': artist, 'album': '앨범', 'dur': dur}
     if yt: t['yt'] = yt
     return {'sid': sid, 'app': app, 'name': app, 'tr': t, 'pos': pos, 'play': play}
 class Pc:
     def __init__(s, name, port, med=(), clock='0:0', dac='0:20', net='', hi=(), fresh=True, extra=None):
-        s.name, s.port, s.dir = name, port, os.path.join(WORK, name)
+        port = at(port); hi = [at(x) for x in hi]; s.name, s.port, s.dir = name, port, os.path.join(WORK, name)
         if fresh: shutil.rmtree(s.dir, ignore_errors=True); shutil.copytree(APP, s.dir); open(os.path.join(s.dir, 'portable.txt'), 'w').close()
         s.sink = os.path.join(s.dir, 'sink'); s.exe = os.path.join(s.dir, 'Midias.exe')
         s.env = dict(os.environ, MIDIAS_TEST='1', MIDIAS_TEST_PORT=str(port), MIDIAS_TEST_DISC=str(port + 1), MIDIAS_TEST_HI=','.join(map(str, hi)), MIDIAS_TEST_NAME=name, MIDIAS_TEST_MEDIA=json.dumps(list(med)), MIDIAS_TEST_SINK=s.sink, MIDIAS_TEST_DAC=dac, MIDIAS_TEST_CLOCK=clock, MIDIAS_TEST_NET=net, **(extra or {}))
@@ -22,7 +38,7 @@ class Pc:
             time.sleep(.2)
         raise SystemExit(s.name + ' did not start: ' + s.log())
     def __call__(s, *a, t=200):
-        r = subprocess.run([s.exe, *map(str, a), '--json'], env=s.env, cwd=s.dir, creationflags=NOWIN, capture_output=True, timeout=t)
+        r = subprocess.run([s.exe, *map(_arg, a), '--json'], env=s.env, cwd=s.dir, creationflags=NOWIN, capture_output=True, timeout=t)
         try: return json.loads(r.stdout.decode('utf8'))
         except Exception: return {'ok': False, 'error': 'cli', 'out': (r.stdout + r.stderr).decode('utf8', 'replace')}
     def dev(s, name): return next((d for d in s('status').get('devices', []) if d['name'] == name), None)

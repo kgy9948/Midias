@@ -47,6 +47,7 @@
             <!-- 알림 내용은 받지 않음: 재생 정보를 볼 자격만 씀 -->
             <meta-data android:name="android.service.notification.disabled_filter_types" android:value="conversations|alerting|silent|ongoing" />
         </service>
+        <receiver android:name=".SleepAlarm" android:exported="false" />
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
         </receiver>

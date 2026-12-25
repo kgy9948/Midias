@@ -34,7 +34,7 @@ namespace Midias
         void OnPairing() { try { if (IsHandleCreated) BeginInvoke(new Action(() => { if (Page == "devices") Run(_onPair); })); } catch { } }
         protected override void OnLeavePage(string key) { _onTick = _onState = _onPair = null; if (key == "devices" && !Rebuilding) BeginInvoke(new Action(() => { if (Page != "devices") Hub.Node.ClosePairing(); })); }   // 같은 화면을 다시 그릴 때도 불리므로, 정말 떠났는지 보고 닫음 (0.9.0: 여기서 닫고 새로 열어 코드가 0.5초마다 바뀌었음)
         public override string UpdateBlock => Hub.Jam != null && Hub.Jam.Members.Any(m => !m.Me && m.State == "on") ? "MusiConnect 가 진행 중입니다. 끝낸 뒤에 업데이트할 수 있습니다." : null;
-        public override IEnumerable<KeyValuePair<string, Action>> DevDialogs(string page) { foreach (var x in base.DevDialogs(page)) yield return x; if (page == "now") { yield return new KeyValuePair<string, Action>("address", () => Address(new Track { Title = "새벽 산책", Artist = "나무그늘", Dur = 214 })); } }
+        public override IEnumerable<KeyValuePair<string, Action>> DevDialogs(string page) { foreach (var x in base.DevDialogs(page)) yield return x; if (page == "now") { yield return new KeyValuePair<string, Action>("address", () => Address(new Track { Title = "새벽 산책", Artist = "나무그늘", Dur = 214 })); yield return new KeyValuePair<string, Action>("night", NightBox); } if (page == "settings") yield return new KeyValuePair<string, Action>("rule", () => RuleBox()); }
 
         // ── 명령 (결과가 나쁘면 한 줄로 알림) ──
         public static async void Do(Dev d, string sid, string c, object v = null) { var r = await Hub.Do(d.Id, sid, c, v); if (!r.Ok && _me != null && !_me.IsDisposed) _me.Say(Cmds.Why(r.Code)); }
@@ -51,16 +51,16 @@ namespace Midias
         // ── 지금 재생 ──
         Control BuildNow()
         {
-            var t = T.Cur; var host = new Panel { AutoScroll = true, BackColor = t.Window, Padding = new Padding(T.Dpi(28), T.Dpi(20), T.Dpi(20), T.Dpi(12)) }; var flow = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = t.Window, Location = new Point(T.Dpi(28), T.Dpi(20)) }; host.Controls.Add(flow); var cards = new List<PlayerCard>(); string shape = null; Label state = null;
+            var t = T.Cur; var host = new Panel { AutoScroll = true, BackColor = t.Window, Padding = new Padding(T.Dpi(28), T.Dpi(20), T.Dpi(20), T.Dpi(12)) }; var flow = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = t.Window, Location = new Point(T.Dpi(28), T.Dpi(20)) }; host.Controls.Add(flow); var cards = new List<PlayerCard>(); string shape = null; Label state = null; Control top = null;
             Action size = () => { int w = Math.Max(T.Dpi(520), host.ClientSize.Width - host.Padding.Horizontal - T.Dpi(4)); flow.SuspendLayout(); foreach (Control c in flow.Controls) if (c is PlayerCard) c.Width = w; else if (c is Label l) l.MaximumSize = new Size(w, 0); flow.ResumeLayout(true); }; host.Resize += (s, e) => size(); host.Tag = size;
             Action fill = () =>
             {
-                var ds = Hub.Devs(); var rows = ds.SelectMany(d => d.Online && d.S.Plays.Count > 0 ? d.S.Plays.Take(4).Select((p, i) => (d, p, small: i > 0)) : new[] { (d, (Play)null, false) }).ToList(); string k = string.Join("|", rows.Select(r => r.d.Id + ":" + r.p?.Sid + r.small)); int on = ds.Count(d => d.Online && d.S.Plays.Any(p => p.Playing)); string line = on == 0 ? "지금은 모든 기기가 조용합니다." : on == 1 ? I18n.F("{0}에서 재생 중입니다.", ds.First(d => d.Online && d.S.Plays.Any(p => p.Playing)).Name) : I18n.F("기기 {0}대에서 재생 중입니다.", on);
+                var ds = Hub.Devs(); var rows = ds.SelectMany(d => d.Online && d.S.Plays.Count > 0 ? d.S.Plays.Take(4).Select((p, i) => (d, p, small: i > 0)) : new[] { (d, (Play)null, false) }).ToList(); string k = TopShape() + "|" + string.Join("|", rows.Select(r => r.d.Id + ":" + r.p?.Sid + r.small)); int on = ds.Count(d => d.Online && d.S.Plays.Any(p => p.Playing)); string line = on == 0 ? "지금은 모든 기기가 조용합니다." : on == 1 ? I18n.F("{0}에서 재생 중입니다.", ds.First(d => d.Online && d.S.Plays.Any(p => p.Playing)).Name) : I18n.F("기기 {0}대에서 재생 중입니다.", on);
                 if (k != shape)
                 {
                     shape = k; NoFlicker.Freeze(host, () =>
                     {
-                        flow.SuspendLayout(); foreach (Control c in flow.Controls.Cast<Control>().ToArray()) c.Dispose(); flow.Controls.Clear(); cards.Clear(); Header(flow, "지금 재생", line); state = flow.Controls[flow.Controls.Count - 1] as Label;
+                        flow.SuspendLayout(); foreach (Control c in flow.Controls.Cast<Control>().ToArray()) c.Dispose(); flow.Controls.Clear(); cards.Clear(); Header(flow, "지금 재생", line); state = flow.Controls[flow.Controls.Count - 1] as Label; flow.Controls.Add(top = TopRow());
                         foreach (var r in rows) { var c = new PlayerCard(r.d, r.p, r.small); c.MoreClicked += CardMenu; c.HereClicked += CardMove; cards.Add(c); flow.Controls.Add(c); }
                         if (ds.Count == 1) { var add = new TButton("폰이나 다른 PC 연결하기", BtnKind.Primary, "\uE710"); add.Click += (s, e) => ShowPage("devices"); var tip = Sub("같은 Wi-Fi 에 있는 폰 · 태블릿 · PC 에 Midias 를 설치하고 한 번 연결하면, 여기에서 모두 보고 조작할 수 있습니다."); flow.Controls.Add(tip); flow.Controls.Add(add); }
                         flow.ResumeLayout(true); size();
@@ -68,7 +68,7 @@ namespace Midias
                 }
                 else { if (state != null && state.Text != I18n.T(line)) state.Text = line; for (int i = 0; i < rows.Count; i++) cards[i].Set(rows[i].d, rows[i].p); }
             };
-            fill(); _onState = fill; _onTick = () => { foreach (var c in cards) c.Tick(); }; return host;
+            fill(); _onState = fill; _onTick = () => { if (!shape.StartsWith(TopShape() + "|")) fill(); foreach (var c in cards) c.Tick(); TopTick(top); }; return host;
         }
         static void DropDown(ContextMenuStrip m, Control at) { m.Renderer = new TMenuRenderer(); m.Font = T.Cur.Font; m.Closed += (s, e) => at.BeginInvoke(new Action(m.Dispose)); m.Show(at, new Point(0, at.Height)); }
         static ToolStripMenuItem Item(string text, Action a, bool on = true, bool check = false) { var i = new ToolStripMenuItem(I18n.T(text)) { Enabled = on, Checked = check }; if (a != null) i.Click += (s, e) => a(); return i; }
@@ -85,7 +85,7 @@ namespace Midias
                 var mv = Item("이어 듣기", null); foreach (var x in Hub.Devs().Where(x => x.Id != d.Id)) mv.DropDownItems.Add(Item(x.Me ? x.Name + " (" + I18n.T("이 PC") + ")" : x.Name, () => Move(d, p, x.Id, c.MoreButton), x.Online && x.S.Open != "no")); if (mv.DropDownItems.Count > 0) m.Items.Add(mv);
                 if (p.HasQueue) m.Items.Add(Item("대기열", () => QueueBox(d, p))); m.Items.Add(Item("가사", () => LyricsForm.Open(this, d.Id, p.Sid))); foreach (var x in p.Extra) m.Items.Add(new ToolStripMenuItem(x.Value, null, (s, e) => Do(d, p.Sid, "extra", x.Key))); if (Links.Share(p.T) != null) m.Items.Add(Item("곡 링크 복사", () => { try { Clipboard.SetText(Links.Share(p.T, !p.T.Video)); Say("링크를 복사했습니다."); } catch { } })); if (p.T.Title != "") m.Items.Add(Item("곡 주소 직접 넣기…", () => Address(p.T))); m.Items.Add(new ToolStripSeparator());
             }
-            var sl = Item("취침 타이머", null); foreach (int n in new[] { 10, 20, 30, 45, 60, 90 }) sl.DropDownItems.Add(Item(I18n.F("{0}분 뒤에 멈춤", n), () => Do(d, null, "sleep", (double)n))); sl.DropDownItems.Add(Item("끄기", () => Do(d, null, "sleep", 0.0), d.S.SleepAt > Mono.Now)); m.Items.Add(sl);
+            var sl = Item("취침 타이머", null); foreach (int n in new[] { 10, 20, 30, 45, 60, 90 }) sl.DropDownItems.Add(Item(I18n.F("{0}분 뒤에 멈춤", n), () => Do(d, null, "sleep", (double)n))); sl.DropDownItems.Add(Item("끄기", () => Do(d, null, "sleep", 0.0), d.S.SleepAt > Mono.Now)); sl.DropDownItems.Add(new ToolStripSeparator()); sl.DropDownItems.Add(Item("여러 기기를 함께 (자기 전)…", NightBox)); m.Items.Add(sl);
             if (d.S.Outs.Count > 0) { var o = Item("소리 낼 장치", null); foreach (var x in d.S.Outs) { var it = new ToolStripMenuItem(x.Name, null, (s, e) => Do(d, null, "out", x.Id)) { Checked = x.On, Enabled = d.S.CanOut }; o.DropDownItems.Add(it); } if (!d.S.CanOut) o.DropDownItems.Add(Item("이 기기에서는 앱이 바꿀 수 없어, 고르는 화면만 열 수 있습니다", () => Do(d, null, "out", "panel"), d.Kind != "pc")); m.Items.Add(o); }
             if (p != null) { m.Items.Add(new ToolStripSeparator()); m.Items.Add(Item("이 음악을 여러 기기에서 함께 (MusiConnect)", () => ShowPage("connect"))); } DropDown(m, c.MoreButton);
         }

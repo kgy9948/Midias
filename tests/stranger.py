@@ -89,13 +89,13 @@ class Tap:
 if __name__ == '__main__':
     A = Pc('alpha', 47650, [media('유리 바다', '파도수집가', yt='abcdefghijk')]); B = Pc('beta', 47660, [media('다른 곡', '누구', play=False)])
     try:
-        A.start(); B.start(); print('listening in'); t = Tap(47690, 47650); u = A('pair', 'show')['link'].replace(':47650', ':47690'); r = B('pair', u); check(r.get('ok'), 'paired through the tap ' + str(r.get('error'))); check(wait(lambda: B.play('alpha')), 'song arrives'); B('pause', '--device', 'alpha'); time.sleep(.5)
+        A.start(); B.start(); print('listening in'); t = Tap(at(47690), at(47650)); u = A('pair', 'show')['link'].replace(':%d' % at(47650), ':%d' % at(47690)); r = B('pair', u); check(r.get('ok'), 'paired through the tap ' + str(r.get('error'))); check(wait(lambda: B.play('alpha')), 'song arrives'); B('pause', '--device', 'alpha'); time.sleep(.5)
         key = u.split('k=')[1].split('&')[0]; check(len(t.all) > 500 and not any(x in t.all for x in ('유리 바다'.encode(), '파도수집가'.encode(), b'abcdefghijk', b'"key"', b'pause', key.encode(), un(key))), f'nothing readable in {len(t.all)} bytes')
-        old = t.up; n = A.log().count('연결됨'); s = socket.create_connection(('127.0.0.1', 47650)); s.sendall(old); time.sleep(1); s.close(); check(A.log().count('연결됨') == n, 'replaying the recorded pairing does nothing'); check(B('pair', u).get('error') == 'closed', 'the QR link works only once')
+        old = t.up; n = A.log().count('연결됨'); s = socket.create_connection(('127.0.0.1', at(47650))); s.sendall(old); time.sleep(1); s.close(); check(A.log().count('연결됨') == n, 'replaying the recorded pairing does nothing'); check(B('pair', u).get('error') == 'closed', 'the QR link works only once')
         t.flip = True; A('pause'); A('play'); check(wait(lambda: '연결 끊김: pc refused' in B.log() + A.log(), 8), 'changed bytes are noticed'); t.flip = False; check(wait(lambda: (A.dev('beta') or {}).get('online'), 30), 'and the devices find each other again')
-        print('stranger'); bid = A.dev('beta')['id']; attack(47650, bid, lambda: A('pair', 'show')['code']); check(len(A('status')['devices']) == 2, 'nobody was added')
+        print('stranger'); bid = A.dev('beta')['id']; attack(at(47650), bid, lambda: A('pair', 'show')['code']); check(len(A('status')['devices']) == 2, 'nobody was added')
         for i in range(200):
-            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as x: x.sendto(os.urandom(i + 1), ('127.0.0.1', 47650)); x.sendto(b'{"app":"midias","t":"hi","port":1,"id":' + os.urandom(20), ('127.0.0.1', 47651))
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as x: x.sendto(os.urandom(i + 1), ('127.0.0.1', at(47650))); x.sendto(b'{"app":"midias","t":"hi","port":1,"id":' + os.urandom(20), ('127.0.0.1', at(47651)))
         check(A('status').get('ok') and A.play(), 'still fine after junk packets')
         for x in (A, B): check('오류' not in x.log(), x.name + ' log is clean')
     finally: A.stop(); B.stop()

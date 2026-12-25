@@ -23,7 +23,7 @@ namespace Midias.Tests
         {
             Kit.Meta = new AppMeta { Name = "MidiasTests", Repo = "kgy9948/Midias", Brand = Color.Teal };
             if (args.Length > 0 && args[0] == "real-tone") return Real.Tone(int.Parse(args[1])); if (args.Length > 0 && args[0] == "real-player") return Real.Player(int.Parse(args[1])); if (args.Length > 0 && args[0] == "real") return Real.Run();
-            var tests = new Dictionary<string, Action> { ["crypto"] = Crypto, ["links"] = LinksT, ["model"] = ModelT, ["position"] = PositionT, ["lyrics"] = LyricsT, ["pake"] = PakeT, ["wire"] = WireT, ["clock"] = ClockT, ["resampler"] = Resampler, ["capture"] = CaptureT, ["longrun"] = LongRun, ["codec"] = CodecT, ["ear"] = EarT, ["mark"] = MarkT, ["glide"] = GlideT, ["stream"] = StreamT };
+            var tests = new Dictionary<string, Action> { ["crypto"] = Crypto, ["links"] = LinksT, ["model"] = ModelT, ["position"] = PositionT, ["lyrics"] = LyricsT, ["pake"] = PakeT, ["wire"] = WireT, ["clock"] = ClockT, ["resampler"] = Resampler, ["capture"] = CaptureT, ["longrun"] = LongRun, ["codec"] = CodecT, ["ear"] = EarT, ["mark"] = MarkT, ["glide"] = GlideT, ["stream"] = StreamT, ["version"] = VersionT, ["night"] = NightT, ["today"] = TodayT, ["rules"] = RulesT, ["loud"] = LoudT, ["room"] = RoomT, ["gap"] = GapT, ["taps"] = TapsT };
             foreach (var t in tests)
             {
                 if (args.Length > 0 && !args.Contains(t.Key)) continue;
@@ -33,6 +33,76 @@ namespace Midias.Tests
             Console.WriteLine(_ok + " passed, " + _bad + " failed"); return _bad == 0 ? 0 : 1;
         }
 
+        static void VersionT()
+        {
+            Is(Updater.Parse("v0.10.0") > Updater.Parse("v0.9.5"), "0.10.0 is newer than 0.9.5"); Is(Updater.Parse("0.9.5") < Updater.Parse("0.10.0") && Updater.Parse("0.10.0") < Updater.Parse("0.10.1"), "and the other way round");
+        }
+        static void NightT()
+        {
+            Is(Sleeper.Curve(0) == 1 && Sleeper.Curve(1) == 0 && Sleeper.Curve(.5) == .5, "curve ends"); double p = 1; bool down = true; for (double x = 0; x <= 1.2; x += .01) { double c = Sleeper.Curve(x); down &= c <= p + 1e-12; p = c; } Is(down, "never louder on the way down"); Is(1 - Sleeper.Curve(.1) < .03, "starts gently");
+            // 0.9.x 의 상태에는 feat 가 없음 → 할 줄 아는 것이 없다고 봄. 새 상태를 예전 판이 읽어도 전부터 있던 값은 그대로
+            var old = DevState.From(MiniJson.Parse("{\"t\":\"state\",\"plays\":[],\"vol\":30,\"sleep\":60}")); Is(!old.Has("night") && old.Night == null && old.Vol == 30 && old.Sleep == 60, "a 0.9 state");
+            var s = new DevState { Vol = 30, Night = "ab12", Fading = true, SleepAt = Mono.Now + 90_000_000_000L }; foreach (var f in DevState.Mine) s.Feats.Add(f); var j = MiniJson.Parse(MiniJson.Write(s.ToJson())); var r = DevState.From(j); Is(r.Has("night") && r.Has("today") && r.Has("dj") && r.Night == "ab12" && r.Fading && r.Sleep > 85, "a 0.10 state"); Is(MiniJson.Num(j, 0, "sleep") > 85, "older versions still see the time left");
+            var g = new Night.Group { Id = "x", Until = DateTime.UtcNow.AddMinutes(12), L = { new Night.Who { Name = "A", State = "ok" }, new Night.Who { Name = "B", State = "none" }, new Night.Who { Name = "C", State = "off" } } }; var t = Night.Say(g).Split('\n'); Is(t.Length == 3 && t[0].Contains("A") && t[0].Contains("12") && t[1].Contains("B") && t[2].Contains("C") && g.Bad.Count == 2, "says who didn't answer: " + string.Join(" / ", t));
+            g.Done = true; g.L[0].State = "lost"; g.L[1].State = "stopped"; t = Night.Say(g).Split('\n'); Is(t.Length == 3 && t[0].Contains("B") && t[1].Contains("A") && t[2].Contains("C"), "and afterwards: " + string.Join(" / ", t));
+        }
+        static void TodayT()
+        {
+            History.Row R(string dev, double min, string title, double heard, double pos = 0, double dur = 200) => new History.Row { At = DateTime.Today.AddMinutes(min), Dev = dev, DevName = dev, Title = title, Artist = "a", Heard = heard, Pos = pos, Dur = dur };
+            Is(R("me", 1, "x", 60, 80).Resume == 80 && R("me", 1, "x", 60, 190).Resume == 0 && R("me", 1, "x", 60, 2).Resume == 0 && R("me", 1, "x", 60, 500, 0).Resume == 500, "where to go on");
+            var m = Today.Merge(new List<History.Row> { R("me", 10, "one", 200), R("p", 20, "Two (Live)", 200), R("p", 60, "two", 200), R("p", 80, "three", 100) }, new List<History.Row> { R("p", 20.5, "Two", 180, 180), R("p", 5, "outside", 60) }); Is(m.Count == 5 && m.Count(x => x.Title.StartsWith("Two")) == 1 && m.Single(x => x.Title == "Two").Pos == 180, "one row where both wrote it down, the device's own: " + string.Join(",", m.Select(x => x.Title)));
+            double now = Math.Round((DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds); var w = MiniJson.Obj(MiniJson.Parse("{\"now\":" + (now - 600) + ",\"rows\":[{\"at\":" + (now - 1200) + ",\"pkg\":\"com.x\",\"tr\":{\"title\":\"t\",\"artist\":\"a\",\"dur\":200,\"yt\":\"abcdefghijk\"},\"heard\":100,\"pos\":77},{\"at\":1,\"tr\":{\"title\":\"\"}},{\"at\":-5,\"tr\":{\"title\":\"q\",\"url\":\"javascript:1\"},\"pos\":1e99}]}"));
+            var q = Today.Parse(w, "p", "폰"); Is(q.Count == 2 && Math.Abs((DateTime.Now - q[0].At).TotalSeconds - 600) < 5 && q[0].Track().Yt == "abcdefghijk" && q[0].Pos == 77 && q[1].Link == null, "a clock ten minutes behind is corrected, bad rows cleaned");
+        }
+        static void RulesT()
+        {
+            var bt = new OutDev { Id = "1", Name = "헤드폰", Kind = "bt" }; var other = new OutDev { Id = "2", Name = "이어폰", Kind = "head" }; Rule N(string on, string act, string o = "", string dev = "", int h1 = 0, int h2 = 24, bool use = true) => new Rule { On = on, Act = act, Out = o, Dev = dev, H1 = h1, H2 = h2, Use = use };
+            var l = new List<Rule> { N("plug", "take"), N("plug", "take", "bt|헤드폰", "d1", 22, 7), N("unplug", "give", "", "d2", 18, 22), N("plug", "take", "head|이어폰", "d3", use: false) };
+            Is(Rules.Pick(l, "plug", bt, 23) == l[1] && Rules.Pick(l, "plug", bt, 3) == l[1] && Rules.Pick(l, "plug", bt, 12) == l[0], "the named one first, over midnight too"); Is(Rules.Pick(l, "plug", other, 12) == l[0], "switched off is skipped"); Is(Rules.Pick(l, "unplug", bt, 19) == l[2] && Rules.Pick(l, "unplug", bt, 22) == null, "hours");
+            var r = Rule.From(MiniJson.Parse(MiniJson.Write(l[1].ToJson()))); Is(r.Out == "bt|헤드폰" && r.Dev == "d1" && r.H1 == 22 && r.H2 == 7 && r.Use, "kept"); Is(Rule.From(MiniJson.Parse("{\"on\":\"unplug\",\"act\":\"give\"}")) == null && Rule.From(MiniJson.Parse("{\"act\":\"format\"}")) == null, "broken rules dropped"); Is(l.All(x => x.Say(d => "거실").Length > 5), "can be read");
+            I18n.Init("ko"); Is(Ui.Jo("이어폰", "을", "를") == "이어폰을" && Ui.Jo("스피커", "을", "를") == "스피커를" && Ui.Ro("서울") == "서울로" && Ui.Ro("거실 태블릿") == "거실 태블릿으로" && Ui.Ro("폰 7") == "폰 7로" && Ui.Ro("PC") == "PC로", "particles");
+        }
+        static void LoudT()
+        {
+            var o = new OutDev { Id = "1", Name = "시험 " + Guid.NewGuid(), Kind = "bt", On = true }; Is(Loud.Get(o, false) == null, "nothing known"); Loud.Put(o, false, 40); Loud.Put(o, true, 15); Is(Loud.Get(o, false) == 40 && Loud.Get(o, true) == 15, "day and night apart"); Loud.Put(o, false, 0); Is(Loud.Get(o, false) == 40, "silence isn't learned"); var i = Loud.All().Single(x => x.Name == o.Name); Is(i.Day == 40 && i.Night == 15, "listed"); Is(Loud.IsNight(DateTime.Today.AddHours(23)) && Loud.IsNight(DateTime.Today.AddHours(6.5)) && !Loud.IsNight(DateTime.Today.AddHours(12)), "what night is"); Loud.Clear();
+        }
+        static void RoomT()
+        {
+            var r = new Random(3); double[] real = { .30, .12, .20 }; int gap = 48000; var rec = new float[gap * 9 + 48000]; for (int i = 0; i < rec.Length; i++) rec[i] = (float)((r.NextDouble() - .5) * .01);
+            for (int k = 0; k < 9; k++) for (int d = 0; d < 2; d++) { int at = 24000 + k * gap + (d == 0 ? 480 : 480 + 700); for (int i = 0; i < Chirp.Len; i++) rec[at + i] += (float)(Chirp.At(i) * real[k % 3] * (d == 0 ? 1 : .3)); }
+            var m = Ear.Measure(rec, x => x * 1e9 / 48000, 24000 * 1e9 / 48000, 1e9, 9); var lv = Ear.Levels(m, 3); Is(Enumerable.Range(0, 3).All(i => Math.Abs(20 * Math.Log10(lv[i] / real[i])) < .7), "loudness within 0.7 dB: " + string.Join(" ", lv.Select(x => x.ToString("0.000"))));
+            var v = Ear.Even(lv); var after = Enumerable.Range(0, 3).Select(i => real[i] * v[i] * v[i] / 1e4).ToArray(); Is(v[1] == 100 && 20 * Math.Log10(after.Max() / after.Min()) < 1, "even afterwards: " + string.Join(" ", v)); Is(Ear.Even(new[] { 1, .001, 0 }).SequenceEqual(new[] { Ear.LowVol, 100, -1 }), "never turned down to nothing, unheard left alone"); Is(Ear.Levels(new List<double[]> { new[] { 1.0, 9 }, new[] { 1.0, 9 } }, 2) == null, "a 0.9 microphone doesn't tell loudness");
+        }
+        static string Wav(string f, params (double sec, double hz)[] parts)
+        {
+            var s = new List<short>(); foreach (var p in parts) { int n = (int)(p.sec * 48000); for (int i = 0; i < n; i++) s.Add(p.hz == 0 ? (short)0 : (short)(12000 * Math.Sin(2 * Math.PI * p.hz * i / 48000 + .5))); } using (var w = new BinaryWriter(File.Create(f))) { int b = s.Count * 2; w.Write("RIFF".ToCharArray()); w.Write(36 + b); w.Write("WAVEfmt ".ToCharArray()); w.Write(16); w.Write((short)1); w.Write((short)1); w.Write(48000); w.Write(96000); w.Write((short)2); w.Write((short)16); w.Write("data".ToCharArray()); w.Write(b); foreach (var x in s) w.Write(x); } return f;
+        }
+        /// <summary>두 파일을 이어 재생한 소리에서 가장 긴 무음(ms)</summary>
+        static double Silence(bool tight, string[] fs, out double total, out double lastPos)
+        {
+            using (var p = new FilePlayer { Tight = tight })
+            {
+                p.Add(fs); p.Play(true); double run = 0, worst = 0; long at = 0; total = 0; bool any = false; for (int k = 0; k < 48000 * 14 / Ring.Block; k++, at += Ring.Block) { var b = p.Block(at); for (int i = 0; i < Ring.Block; i++) { if (Math.Abs(b[i * 2]) > .001) { if (any) worst = Math.Max(worst, run); any = true; run = 0; total = (at + i) / 48000.0; } else run++; } }
+                p.Heard(at, out lastPos, out _); return worst / 48;
+            }
+        }
+        static void GapT()
+        {
+            string d = Path.Combine(Path.GetTempPath(), "midias-gap"); Directory.CreateDirectory(d); var a = Wav(Path.Combine(d, "a.wav"), (.8, 0), (2, 440), (1.2, 0)); var b = Wav(Path.Combine(d, "b.wav"), (.5, 0), (2, 660), (.4, 0)); var c = Wav(Path.Combine(d, "c.wav"), (1.013, 500)); var e = Wav(Path.Combine(d, "e.wav"), (1.007, 500));
+            try
+            {
+                double plain = Silence(false, new[] { a, b }, out _, out _), tight = Silence(true, new[] { a, b }, out double end, out _); Is(plain > 1600 && plain < 1800, "off: silence stays as in the files, " + plain.ToString("0") + " ms"); Is(tight < 25 && Math.Abs(end - 4.03) < .1, "on: " + tight.ToString("0.0") + " ms between songs, ends at " + end.ToString("0.00"));
+                Is(Silence(false, new[] { c, e }, out _, out _) < 2, "files without silence join without a gap even when it's off");
+                using (var p = new FilePlayer { Tight = true }) { p.Add(new[] { a, b }); p.Play(true); long at = 0; for (; at < 48000 * 1; at += Ring.Block) p.Block(at); p.Heard(at, out double pos, out _); Is(Math.Abs(pos - 1.79) < .03, "position counts the skipped part: " + pos.ToString("0.00")); p.Seek(.2); var x = p.Block(at); Is(x.Take(200).All(v => Math.Abs(v) < .001), "seeking into the quiet part isn't jumped over"); }
+                var q = Wav(Path.Combine(d, "q.wav"), (2, 0)); Silence(true, new[] { q, c }, out double t, out _); Is(t > .9 && t < 3.2, "a silent file doesn't get stuck");
+            }
+            finally { try { Directory.Delete(d, true); } catch { } }
+        }
+        static void TapsT()
+        {
+            Is(LyricsForm.OffsetFor(62.2, 60, 1) == 2000 && LyricsForm.OffsetFor(58.2, 60, 1) == -2000 && LyricsForm.OffsetFor(90, 60, 1) == null, "this line is now"); Is(LyricsForm.OffsetFor(63.2, 60, 1.5) is int o && Math.Abs(o - 1930) <= 10, "at another speed");
+            var t = new Track { Title = "시각 " + Guid.NewGuid(), Artist = "시험", Dur = 90 }; string own = Path.Combine(Lyrics.Dir, t.Title + ".lrc"); File.WriteAllText(own, "첫 줄\n둘째 줄\n셋째 줄"); try { var l = Lyrics.Local(t); Is(l != null && !l.Synced && l.From == "file", "no times yet"); var m = Lyrics.SaveMine(t, new[] { "첫 줄", "둘째 줄", "셋째 줄" }, new[] { 1.5, 70.25, 69 }); Is(m.Synced && m.Lines[1].Key == 70.25 && m.Lines[2].Key == 70.25, "saved in order"); l = Lyrics.Local(t); Is(l.From == "mine" && l.Synced, "used from now on"); Is(File.ReadAllText(own) == "첫 줄\n둘째 줄\n셋째 줄", "the user's own file isn't touched"); Lyrics.DropMine(t); Is(!Lyrics.Local(t).Synced, "and back"); } finally { File.Delete(own); Lyrics.DropMine(t); }
+        }
         static void Crypto()
         {
             using (var a = new Ecdh()) using (var b = new Ecdh())

@@ -56,7 +56,7 @@ class MusiService : Service() {
         }
         return START_STICKY
     }
-    private fun needed() = Hub.jam != null || Hub.guest != null || (Kv.bool("stay", true) && Hub.node.allPeers.isNotEmpty())
+    private fun needed() = Hub.jam != null || Hub.guest != null || Sleeper.armed || (Kv.bool("stay", true) && Hub.node.allPeers.isNotEmpty())
     private fun quit() { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
     override fun onDestroy() { me = null; Hub.onChange = {}; ms.release(); locks(false); super.onDestroy() }
     override fun onTaskRemoved(i: Intent?) { if (!needed()) quit() }

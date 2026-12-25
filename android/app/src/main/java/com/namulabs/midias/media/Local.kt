@@ -104,6 +104,8 @@ object Local {
     val volume get() = am.getStreamVolume(AudioManager.STREAM_MUSIC).let { v -> val mx = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC); Math.round(v * 100f / mx) }
     val muted get() = am.isStreamMute(AudioManager.STREAM_MUSIC)
     fun setVolume(p: Int) { val mx = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC); runCatching { am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(p.coerceIn(0, 100) * mx / 100f), 0) } }
+    /** 줄이는 동안: 0 이 되면 스스로 멈추거나 음소거로 보는 앱이 있어 한 칸은 남김 */
+    fun setVolumeSoft(p: Int) { val mx = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC); runCatching { am.setStreamVolume(AudioManager.STREAM_MUSIC, maxOf(1, Math.round(p.coerceIn(0, 100) * mx / 100f)), 0) } }
     /** 가장 작은 소리로 (0 이면 스스로 멈추는 앱이 있어서) */
     fun lowest() { runCatching { am.setStreamVolume(AudioManager.STREAM_MUSIC, 1, 0) } }
     val isLowest get() = am.getStreamVolume(AudioManager.STREAM_MUSIC) == 1
@@ -115,8 +117,9 @@ object Local {
         return all.distinctBy { it.type to it.productName }.map { val k = kind(it.type); OutDev(it.id.toString(), if (it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) t("스피커", "Speaker") else if (k == "head") t("이어폰", "Headphones") else it.productName.toString(), k, it.type == best) }
     }
     /** 통화 중 · 이어폰 연결을 알려 줌 */
-    fun watch(call: (Boolean) -> Unit, headphones: () -> Unit) {
+    fun watch(call: (Boolean) -> Unit, headphones: () -> Unit, output: (OutDev, OutDev) -> Unit) {
+        var cur: OutDev? = null; val look = Runnable { val o = outputs().firstOrNull { it.on }; val was = cur; if (o != null) cur = o; if (was != null && o != null && was.kind + was.name != o.kind + o.name) output(was, o) }; val soonOut = { main.removeCallbacks(look); main.postDelayed(look, 800) }
         if (Build.VERSION.SDK_INT >= 31) { var was = false; am.addOnModeChangedListener({ main.post(it) }) { m -> val on = m == AudioManager.MODE_RINGTONE || m == AudioManager.MODE_IN_CALL || m == AudioManager.MODE_IN_COMMUNICATION; if (on != was) { was = on; call(on) } } }
-        var first = true; am.registerAudioDeviceCallback(object : AudioDeviceCallback() { override fun onAudioDevicesAdded(a: Array<out AudioDeviceInfo>) { if (first) { first = false; return }; if (a.any { it.isSink && kind(it.type).let { k -> k == "bt" || k == "head" } }) headphones(); changed() }; override fun onAudioDevicesRemoved(a: Array<out AudioDeviceInfo>) = changed() }, main)
+        var first = true; am.registerAudioDeviceCallback(object : AudioDeviceCallback() { override fun onAudioDevicesAdded(a: Array<out AudioDeviceInfo>) { soonOut(); if (first) { first = false; return }; if (a.any { it.isSink && kind(it.type).let { k -> k == "bt" || k == "head" } }) headphones(); changed() }; override fun onAudioDevicesRemoved(a: Array<out AudioDeviceInfo>) { soonOut(); changed() } }, main)
     }
 }

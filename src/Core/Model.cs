@@ -100,6 +100,10 @@ namespace Midias
         public long SleepAt = 0;                     // 받은 쪽에서 계산한 끝나는 시각 (Mono)
         public string Open = "yes";                  // 이어 듣기를 받을 수 있는지: yes · tap(알림을 눌러야 함) · no
         public bool NeedAccess;                      // 폰에서 알림 접근을 아직 허용하지 않음
+        public HashSet<string> Feats = new HashSet<string>(); public bool Has(string f) => Feats.Contains(f);   // 0.10 부터: 그 기기가 할 줄 아는 것 (night · today · dj). 0.9.x 는 보내지 않으므로 비어 있음
+        public string Night; public bool Fading;     // 함께 멈추기로 한 약속 · 지금 소리를 줄이는 중
+        /// <summary>이 판이 할 줄 아는 것</summary>
+        public static readonly string[] Mine = { "night", "today", "dj" };
         /// <summary>가장 볼 만한 것: 재생 중인 것 먼저</summary>
         public Play Main => Plays.FirstOrDefault(p => p.Playing) ?? Plays.FirstOrDefault();
         public OutDev Out => Outs.FirstOrDefault(o => o.On) ?? Outs.FirstOrDefault();
@@ -107,7 +111,7 @@ namespace Midias
         {
             var j = MiniJson.O("t", "state", "plays", Plays.Select(p => (object)p.ToJson()).ToList(), "vol", Vol, "mute", Mute, "outs", Outs.Select(o => (object)o.ToJson()).ToList(), "canout", CanOut, "open", Open);
             double left = SleepAt > 0 ? (SleepAt - Mono.Now) / 1e9 : 0; if (left > 0) j["sleep"] = Math.Round(left);
-            if (NeedAccess) j["access"] = false;
+            if (NeedAccess) j["access"] = false; if (Feats.Count > 0) j["feat"] = Feats.OrderBy(x => x).Cast<object>().ToList(); if (Night != null) j["night"] = Night; if (Fading) j["fading"] = true;
             return j;
         }
         public static DevState From(object j)
@@ -115,6 +119,7 @@ namespace Midias
             var s = new DevState { Vol = (int)MiniJson.Num(j, -1, "vol"), Mute = MiniJson.Bool(j, false, "mute"), CanOut = MiniJson.Bool(j, false, "canout"), Sleep = Track.Num(j, "sleep", 0, 86400), Open = Track.S(j, "open", 5), NeedAccess = !MiniJson.Bool(j, true, "access") };
             foreach (var p in (MiniJson.Arr(MiniJson.Get(j, "plays")) ?? new List<object>()).Take(12)) s.Plays.Add(Play.From(p));
             foreach (var o in (MiniJson.Arr(MiniJson.Get(j, "outs")) ?? new List<object>()).Take(20)) s.Outs.Add(OutDev.From(o));
+            foreach (var x in (MiniJson.Arr(MiniJson.Get(j, "feat")) ?? new List<object>()).Take(30)) if (x is string f && f.Length < 20) s.Feats.Add(f); var ng = Track.S(j, "night", 40); if (ng != "") s.Night = ng; s.Fading = MiniJson.Bool(j, false, "fading");
             if (s.Sleep > 0) s.SleepAt = Mono.Now + (long)(s.Sleep * 1e9);
             return s;
         }

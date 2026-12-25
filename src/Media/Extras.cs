@@ -29,8 +29,15 @@ namespace Midias
     /// <summary>어떤 기기에서 무엇을 들었는지 (이 PC 에만 저장, 끄고 지울 수 있음)</summary>
     public static class History
     {
-        public sealed class Row { public DateTime At; public string Dev, DevName, App, Title, Artist, Album; public double Dur, Heard; }
-        sealed class Cur { public string Key; public Track T; public string App, DevName; public DateTime Start; public double Heard; public long Last; public bool Playing; }
+        public sealed class Row
+        {
+            public DateTime At; public string Dev, DevName, App, Title, Artist, Album; public double Dur, Heard;
+            public double Pos; public string Link, Pkg; public bool Video, Live;      // 0.10: 어디까지 들었나 · 곡 주소 · 앱 이름표 · 지금 듣는 중 (예전 기록에는 없음)
+            public Track Track() { var t = new Track { Title = Title ?? "", Artist = Artist ?? "", Album = Album ?? "", Dur = Dur, Yt = Links.YtId(Link), Spotify = Links.SpotifyUri(Link), Video = Video }; if (t.Yt == null && t.Spotify == null) t.Url = Links.Web(Link); return t; }
+            /// <summary>이어 들을 자리. 거의 끝까지 들었거나 모르면 처음부터</summary>
+            public double Resume => Pos > 5 && (Dur <= 0 || Pos < Dur - 15) ? Pos : 0;
+        }
+        sealed class Cur { public string Key; public Track T; public string App, DevName, Pkg; public DateTime Start; public double Heard, Pos, Rate = 1; public long Last; public bool Playing; }
         static readonly Dictionary<string, Cur> Now = new Dictionary<string, Cur>(); static readonly object L = new object(); static List<Row> _rows; static string PathOf => Path.Combine(Kit.DataDir, "history.jsonl"); public static event Action Changed;
         public static bool On => Kit.GetBool("history", true);
         /// <summary>기기의 재생 상태가 바뀔 때마다. 30초 이상(짧은 곡은 절반) 들은 것만 남김</summary>
@@ -38,25 +45,28 @@ namespace Midias
         {
             lock (L)
             {
-                long t = Mono.True; Now.TryGetValue(dev, out var c); if (c != null && c.Playing) c.Heard += Math.Min(3600, (t - c.Last) / 1e9); if (c != null) { c.Last = t; }
+                long t = Mono.True; Now.TryGetValue(dev, out var c); if (c != null && c.Playing) { double s = (t - c.Last) / 1e9; c.Heard += Math.Min(3600, s); c.Pos += Math.Min(3600, s) * c.Rate; } if (c != null) { c.Last = t; }
                 string k = p == null ? null : p.T.Key + "@" + p.App; if (c != null && c.Key != k) { Close(dev, c); Now.Remove(dev); c = null; }
-                if (p == null || !On) return; if (c == null) { if (!p.Playing) return; Now[dev] = c = new Cur { Key = k, T = p.T, App = p.AppName, DevName = devName, Start = DateTime.Now, Last = t }; }
-                c.Playing = p.Playing; if (p.T.Dur > 0) c.T = p.T;
+                if (p == null || !On) return; if (c == null) { if (!p.Playing) return; Now[dev] = c = new Cur { Key = k, T = p.T, App = p.AppName, Pkg = p.App, DevName = devName, Start = DateTime.Now, Last = t }; }
+                c.Playing = p.Playing; c.Pos = p.Now; c.Rate = p.Hold ? 0 : p.Rate; if (p.T.Dur > 0 || p.T.Yt != null || p.T.Spotify != null) c.T = p.T;
             }
         }
         static void Close(string dev, Cur c)
         {
-            double need = c.T.Dur > 0 ? Math.Min(30, c.T.Dur / 2) : 30; if (c.Heard < need || !On) return; var r = new Row { At = c.Start, Dev = dev, DevName = c.DevName, App = c.App, Title = c.T.Title, Artist = c.T.Artist, Album = c.T.Album, Dur = c.T.Dur, Heard = Math.Round(c.Heard) };
+            double need = c.T.Dur > 0 ? Math.Min(30, c.T.Dur / 2) : 30; if (c.Heard < need || !On) return; var r = Make(dev, c);
             Rows.Add(r); try { File.AppendAllText(PathOf, Js(r) + "\n", new UTF8Encoding(false)); } catch (Exception ex) { Kit.Log("기록 저장 실패: " + ex.Message); } ThreadPool.QueueUserWorkItem(_ => Changed?.Invoke());
         }
-        static string Js(Row r) => MiniJson.Write(MiniJson.O("at", r.At.ToString("s"), "dev", r.Dev, "name", r.DevName, "app", r.App, "title", r.Title, "artist", r.Artist, "album", r.Album, "dur", Math.Round(r.Dur), "heard", r.Heard));
+        static Row Make(string dev, Cur c) => new Row { At = c.Start, Dev = dev, DevName = c.DevName, App = c.App, Pkg = c.Pkg, Title = c.T.Title, Artist = c.T.Artist, Album = c.T.Album, Dur = c.T.Dur, Heard = Math.Round(c.Heard), Pos = Math.Round(c.T.Dur > 0 ? Math.Min(c.T.Dur, c.Pos) : c.Pos), Link = c.T.Yt ?? c.T.Spotify ?? c.T.Url, Video = c.T.Video };
+        /// <summary>아직 끝나지 않은, 지금 듣는 곡들</summary>
+        public static List<Row> Open() { lock (L) return Now.Where(kv => kv.Value.Playing).Select(kv => { var c = kv.Value; double s = Math.Min(3600, (Mono.True - c.Last) / 1e9); var r = Make(kv.Key, c); r.Heard = Math.Round(c.Heard + s); r.Pos = Math.Round(c.T.Dur > 0 ? Math.Min(c.T.Dur, c.Pos + s * c.Rate) : c.Pos + s * c.Rate); r.Live = true; return r; }).ToList(); }
+        static string Js(Row r) { var j = MiniJson.O("at", r.At.ToString("s"), "dev", r.Dev, "name", r.DevName, "app", r.App, "title", r.Title, "artist", r.Artist, "album", r.Album, "dur", Math.Round(r.Dur), "heard", r.Heard, "pos", r.Pos, "pkg", r.Pkg); if (r.Link != null) j["link"] = r.Link; if (r.Video) j["video"] = true; return MiniJson.Write(j); }
         public static void Flush() { lock (L) { foreach (var kv in Now.ToList()) { if (kv.Value.Playing) kv.Value.Heard += (Mono.True - kv.Value.Last) / 1e9; Close(kv.Key, kv.Value); } Now.Clear(); } }
         static List<Row> Rows
         {
             get
             {
                 if (_rows != null) return _rows; var l = new List<Row>();
-                try { if (File.Exists(PathOf)) foreach (var s in File.ReadLines(PathOf, Encoding.UTF8).Reverse().Take(20000).Reverse()) { try { var o = MiniJson.Parse(s); l.Add(new Row { At = DateTime.Parse(MiniJson.Str(o, "at"), CultureInfo.InvariantCulture), Dev = MiniJson.Str(o, "dev"), DevName = MiniJson.Str(o, "name"), App = MiniJson.Str(o, "app"), Title = MiniJson.Str(o, "title"), Artist = MiniJson.Str(o, "artist"), Album = MiniJson.Str(o, "album"), Dur = MiniJson.Num(o, 0, "dur"), Heard = MiniJson.Num(o, 0, "heard") }); } catch { } } } catch { }
+                try { if (File.Exists(PathOf)) foreach (var s in File.ReadLines(PathOf, Encoding.UTF8).Reverse().Take(20000).Reverse()) { try { var o = MiniJson.Parse(s); l.Add(new Row { At = DateTime.Parse(MiniJson.Str(o, "at"), CultureInfo.InvariantCulture), Dev = MiniJson.Str(o, "dev"), DevName = MiniJson.Str(o, "name"), App = MiniJson.Str(o, "app"), Title = MiniJson.Str(o, "title"), Artist = MiniJson.Str(o, "artist"), Album = MiniJson.Str(o, "album"), Dur = MiniJson.Num(o, 0, "dur"), Heard = MiniJson.Num(o, 0, "heard"), Pos = MiniJson.Num(o, 0, "pos"), Pkg = MiniJson.Str(o, "pkg"), Link = MiniJson.Str(o, "link"), Video = MiniJson.Bool(o, false, "video") }); } catch { } } } catch { }
                 return _rows = l;
             }
         }

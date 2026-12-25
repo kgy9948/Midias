@@ -48,7 +48,7 @@ class App:
         raise SystemExit('not found: '+t)
     def front(s,h):
         while u.GetParent(h): h=u.GetParent(h)
-        u.SetWindowPos(h,-1,0,0,0,0,0x13)
+        u.SetWindowPos(C.c_void_p(h),C.c_void_p(-1),0,0,0,0,0x13)
     def click(s,h,x=None,y=None,dbl=False,right=False):
         s.front(h); time.sleep(.08); _,_,w,hh=s.rect(h); x=w//2 if x is None else x; y=hh//2 if y is None else y; l=(y<<16)|x
         dn,up,bt=(0x204,0x205,2) if right else (0x201,0x202,1)

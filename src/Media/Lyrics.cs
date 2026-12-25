@@ -82,10 +82,22 @@ namespace Midias
         }
         public static Lyric Local(Track t, string file = null)
         {
+            try { var m = MineOf(t); if (File.Exists(m)) { var l = Lyric.Parse(File.ReadAllText(m, Encoding.UTF8), "mine"); if (l?.Synced == true) return l; } } catch { }
             var c = new List<string>(); if (file != null) c.Add(Path.ChangeExtension(file, ".lrc")); c.Add(Path.Combine(Dir, Safe(t.Artist + " - " + t.Title) + ".lrc")); c.Add(Path.Combine(Dir, Safe(t.Title) + ".lrc"));
             foreach (var f in c) try { if (File.Exists(f)) { var l = Lyric.Parse(File.ReadAllText(f, Encoding.UTF8), "file"); if (l != null) return l; } } catch { }
             try { return Cached(t); } catch { return null; }
         }
+
+        // ── 내가 넣은 시각 ── 원래 가사 파일은 건드리지 않고 따로 둠. 지우면 원래 가사로 돌아감
+        static string MineOf(Track t) => Path.Combine(Dir, "_mine" + Stem(t) + ".lrc");
+        public static bool HasMine(Track t) => File.Exists(MineOf(t));
+        public static Lyric SaveMine(Track t, IList<string> lines, IList<double> at)
+        {
+            var sb = new StringBuilder(); if (t.Dur > 0) sb.Append("[length:" + ((int)t.Dur / 60).ToString("00") + ":" + (t.Dur % 60).ToString("00.00", CultureInfo.InvariantCulture) + "]\n"); double last = 0;
+            for (int i = 0; i < Math.Min(lines.Count, at.Count); i++) { last = Math.Max(last, at[i]); sb.Append("[" + ((int)last / 60).ToString("00") + ":" + (last % 60).ToString("00.00", CultureInfo.InvariantCulture) + "]" + lines[i] + "\n"); }
+            File.WriteAllText(MineOf(t), sb.ToString(), new UTF8Encoding(false)); return Lyric.Parse(sb.ToString(), "mine");
+        }
+        public static void DropMine(Track t) { try { File.Delete(MineOf(t)); } catch (Exception ex) { Kit.Log("가사 시각 지우기 실패: " + ex.Message); } }
 
         public sealed class Version { public string Album = "", Text; public double Dur; public bool Synced; }
         /// <summary>찾은 것들에서 고르는 순서: 길이가 맞고 시각이 있는 것 → 길이가 맞는 것 → 길이가 다르지만 시각이 있는 것 (화면에 '다른 버전' 이라고 알림)</summary>

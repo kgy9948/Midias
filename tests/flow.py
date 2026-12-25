@@ -3,7 +3,7 @@ import os, sys, time; sys.path.insert(0, os.path.dirname(__file__)); from pc imp
 A = Pc('alpha', 47650, [media('유리 바다', '파도수집가', yt='abcdefghijk')], hi=[47661]); B = Pc('beta', 47660, [media('다른 곡', '누구', play=False, pos=5, app='spotify', sid='b1')], hi=[47651])
 try:
     A.start(); B.start()
-    pf = os.path.join(A.dir, 'data', 'ports', 'midias.json'); check(wait(lambda: os.path.exists(pf)) and [x['port'] for x in json.load(open(pf, encoding='utf8'))['ports']] == [47650, 47650], 'port file')
+    pf = os.path.join(A.dir, 'data', 'ports', 'midias.json'); check(wait(lambda: os.path.exists(pf)) and [x['port'] for x in json.load(open(pf, encoding='utf8'))['ports']] == [A.port, A.port], 'port file')
     print('pairing'); check(B('pair', '127.0.0.1:47650', '--code', '111111').get('error') == 'closed', 'refused while the pairing screen is closed'); p = A('pair', 'show'); code = p['code']; bad = '%06d' % ((int(code) + 1) % 1000000)
     check(B('pair', '127.0.0.1:47650', '--code', bad).get('error') == 'code', 'wrong code refused'); check(A('pair', 'show')['code'] == code, 'code stays after a wrong try')
     code = A('pair', 'show')['code']; r = B('pair', '127.0.0.1:47650', '--code', code); check(r.get('ok') and r['device'] == 'alpha', 'right code pairs'); check(wait(lambda: (A.dev('beta') or {}).get('online') and (B.dev('alpha') or {}).get('online')), 'both see each other')

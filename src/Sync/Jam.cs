@@ -19,7 +19,7 @@ namespace Midias.Sync
     {
         public string Id, Name, Kind; public bool Guest, Me; public string State = "wait";   // wait · on · no · gone
         public int Vol = 100; public bool Mute; public double OffsetMs; public double Err, Rtt = -1, Buf, Lat; public long Lost, Jumps; public bool Playing; public string Note; public long At;
-        public string Out; public double? Left; internal double? LastE; internal double Moved; internal int Mk = -1;       // 소리 내는 장치 "종류|이름" · 마지막으로 잰 남은 차이(ms) · 보정을 옮기고 있는 동안(이때 잰 값은 버림) · 표시 소리 번호
+        public string Out; public double? Left; internal double? LastE; internal double Moved; internal int Mk = -1; public bool CanDj;       // 소리 내는 장치 "종류|이름" · 마지막으로 잰 남은 차이(ms) · 보정을 옮기고 있는 동안(이때 잰 값은 버림) · 표시 소리 번호
         internal Link Link; internal Receiver Rx;
         public J ToJson() => MiniJson.O("id", Id, "name", Name, "kind", Kind, "guest", Guest, "state", State, "vol", Vol, "mute", Mute, "offset", Math.Round(OffsetMs, 1), "err", Math.Round(Err, 2), "rtt", Math.Round(Rtt, 1), "buf", Math.Round(Buf), "lost", Lost, "lat", Math.Round(Lat, 1), "playing", Playing, "note", Note, "left", Left == null ? (object)null : Math.Round(Left.Value, 2));
         public static Member From(object j) => new Member { Id = Track.S(j, "id", 60), Name = Track.S(j, "name", 60), Kind = Track.S(j, "kind", 12), Guest = MiniJson.Bool(j, false, "guest"), State = Track.S(j, "state", 8), Vol = (int)MiniJson.Num(j, 100, "vol"), Mute = MiniJson.Bool(j, false, "mute"), OffsetMs = MiniJson.Num(j, 0, "offset"), Err = MiniJson.Num(j, 0, "err"), Rtt = MiniJson.Num(j, -1, "rtt"), Buf = MiniJson.Num(j, 0, "buf"), Lost = (long)MiniJson.Num(j, 0, "lost"), Lat = MiniJson.Num(j, 0, "lat"), Playing = MiniJson.Bool(j, false, "playing"), Note = MiniJson.Str(j, "note"), Left = MiniJson.Get(j, "left") == null ? (double?)null : MiniJson.Num(j, 0, "left") };
@@ -44,6 +44,16 @@ namespace Midias.Sync
         public Func<Play> Follow;            // own 방식 · 곡 정보: 지금 따라가는 재생
         public event Action Changed; public Action<J, byte[]> Tap;
         double T0 => C0 + BufMs * 1e6;
+
+        // ── 방장: 주인이 한 사람에게 재생 조작과 신청 곡을 맡김. 이 세션 안에서만이고, 주인은 언제든 되찾을 수 있음 ──
+        public string Dj { get; private set; } public Func<string, object, Task<string>> Control;
+        public bool SetDj(string id) { if (id != null) { var m = Get(id); if (m == null || m.Me || m.State != "on" || !m.CanDj) return false; } if (Dj == id) return true; Dj = id; SendInfo(); Changed?.Invoke(); return true; }
+        void Ctl(Member m, J j)
+        {
+            string c = Track.S(j, "c", 10); var l = m.Link; void Res(string err) => l?.Send(MiniJson.O("t", "mc.ctlr", "sid", Sid, "c", c, "err", err));
+            if (m.Id != Dj) { Res("dj"); return; } if (c == "back") { SetDj(null); return; } if (c == "drop") { DropSuggestion(MiniJson.Str(j, "v")); return; } if (Control == null || !new[] { "play", "pause", "next", "prev", "seek", "ask" }.Contains(c)) { Res("no"); return; }
+            var v = MiniJson.Get(j, "v"); Task.Run(async () => { string e; try { e = await Control(c, v); } catch (Exception ex) { Kit.Log("방장 조작 오류: " + ex.Message); e = "failed"; } Res(e); });
+        }
 
         public JamHost(Node node, string mode, JamSource src, Codec codec, int bufMs, bool playHere, string deviceId, double myOffset, int myVol)
         {
@@ -124,7 +134,7 @@ namespace Midias.Sync
         }
         public void Drop(string id, string state = null)
         {
-            if (id == WatchMic) SetWatch(null);
+            if (id == WatchMic) SetWatch(null); if (id == Dj) Dj = null;
             Member m; lock (_lock) { m = _m.FirstOrDefault(x => x.Id == id && !x.Me); if (m == null) return; if (state == null) _m.Remove(m); else m.State = state; }
             _sh?.Remove(id); m.Rx = null; if (state == null) m.Link?.Send(MiniJson.O("t", "mc.end", "sid", Sid)); SendInfo(); Changed?.Invoke();
         }
@@ -145,7 +155,7 @@ namespace Midias.Sync
             if (t == "mc.join")
             {
                 if (m == null || m.State == "gone") { if (Invite(l, false, false) == "full") { l.Send(MiniJson.O("t", "mc.end", "sid", Sid, "why", "full")); return true; } m = Get(l.Id); }
-                m.Link = l; m.State = "on"; m.At = Mono.True; m.Note = null;
+                m.Link = l; m.State = "on"; m.At = Mono.True; m.Note = null; m.CanDj = (MiniJson.Arr(MiniJson.Get(j, "feat")) ?? new List<object>()).Contains("dj");
                 if (_sh != null)
                 {
                     m.Rx = _sh.Add(m.Id, m.Name);
@@ -158,7 +168,7 @@ namespace Midias.Sync
             switch (t)
             {
                 case "mc.no": Drop(m.Id, "no"); m.Note = Track.S(j, "why", 40); break;
-                case "mc.leave": Drop(m.Id, "gone"); break;
+                case "mc.leave": Drop(m.Id, "gone"); break; case "mc.ctl": Ctl(m, j); break;
                 case "mc.stat": m.At = Mono.True; m.Err = MiniJson.Num(j, 0, "err"); m.Rtt = MiniJson.Num(j, -1, "rtt"); m.Buf = MiniJson.Num(j, 0, "buf"); m.Lost = (long)MiniJson.Num(j, 0, "lost"); m.Jumps = (long)MiniJson.Num(j, 0, "jumps"); m.Lat = MiniJson.Num(j, 0, "lat"); m.Playing = MiniJson.Bool(j, false, "playing"); m.Note = MiniJson.Str(j, "note"); OutNow(m, Track.S(j, "out", 160)); break;
                 case "mc.suggest": AddSuggestion(m.Name, Track.S(j, "text", 200), Links.Web(MiniJson.Str(j, "link"))); break;
                 case "mc.vol": SetMember(m.Id, vol: (int)MiniJson.Num(j, m.Vol, "vol")); break;      // 그 기기에서 직접 바꾼 볼륨
@@ -215,7 +225,7 @@ namespace Midias.Sync
         {
             var p = NowPlay(); var j = MiniJson.O("t", "mc.info", "sid", Sid, "name", Name, "mode", Mode, "suggest", Suggest, "buf", BufMs, "master", Master, "members", Members.Where(m => m.State == "on" || m.State == "wait").Select(m => (object)m.ToJson()).ToList());
             if (p != null) j["now"] = p.ToJson(); if (Files != null) { var cur = Files.Heard(PlayIndex, out _, out _); j["queue"] = Files.Items.Take(100).Select(x => (object)new QueueItem { Id = x.Id, Title = x.T.Title, Artist = x.T.Artist, Now = x == cur }.ToJson()).ToList(); }
-            lock (_lock) j["asks"] = Suggestions.Select(s => (object)s.ToJson()).ToList(); return j;
+            if (Dj != null) j["dj"] = Dj; lock (_lock) j["asks"] = Suggestions.Select(s => (object)s.ToJson()).ToList(); return j;
         }
         public void SendInfo() { var j = Info(); foreach (var m in Members) if (m.State == "on") m.Link?.Send(j); Tap?.Invoke(j, null); }
 
@@ -286,6 +296,22 @@ namespace Midias.Sync
             }
             finally { Measuring = false; Quiet(false); _heard = null; Changed?.Invoke(); }
         }
+        // ── 방 소리 맞추기 (실험실): 마이크 자리에서 모든 기기가 같은 크기로 들리게 볼륨을 고름 ──
+        Dictionary<string, int> _was; public bool CanUneven => _was != null;
+        /// <summary>돌려주는 값: 기기 · 맞추기 전에 가장 작은 기기보다 몇 dB 크게 들렸는지 (못 들었으면 NaN)</summary>
+        public async Task<List<KeyValuePair<Member, double>>> Even(string micId)
+        {
+            var list = Members.Where(m => m.State == "on" && m.Rx?.Web == null && (!m.Me || Speaker != null)).ToList(); if (list.Count < 2) throw new WireException("few"); if (Measuring) throw new WireException("busy"); var mic = Get(micId) ?? throw new WireException("no-device");
+            Clicks(false); Measuring = true; foreach (var m in list) if (m.Me) Speaker.Calib(true); else m.Link.Send(MiniJson.O("t", "mc.quiet", "sid", Sid, "on", true));
+            try
+            {
+                double lead = 1200 + list.Max(m => Math.Max(0, m.OffsetMs) + Math.Max(0, m.Lat)); var lv = Ear.Levels(await Hear(mic, list, 3, Mono.Now + lead * 1e6), list.Count); if (lv == null) throw new WireException("old-mic"); if (lv.Count(x => x > 0) < 2) throw new WireException("quiet");
+                var to = Ear.Even(lv); double min = lv.Where(x => x > 0).Min(); _was = _was ?? list.ToDictionary(m => m.Id, m => m.Vol); for (int i = 0; i < list.Count; i++) if (to[i] >= 0) SetMember(list[i].Id, vol: to[i]);
+                return list.Select((m, i) => new KeyValuePair<Member, double>(m, lv[i] <= 0 ? double.NaN : 20 * Math.Log10(lv[i] / min))).ToList();
+            }
+            finally { Measuring = false; Quiet(false); _heard = null; Changed?.Invoke(); }
+        }
+        public void Uneven() { var w = _was; _was = null; if (w == null) return; foreach (var k in w) if (Get(k.Key) != null) SetMember(k.Key, vol: k.Value); }
         void Quiet(bool on) { Speaker?.Calib(on); foreach (var m in Members) if (!m.Me && m.State == "on") m.Link?.Send(MiniJson.O("t", "mc.quiet", "sid", Sid, "on", on)); }
 
         /// <summary>귀로 맞추기: 모든 기기가 1초마다 같은 순간에 '딸깍'. 하나로 들리면 맞은 것. 5분 뒤 저절로 멈춤</summary>
@@ -367,6 +393,7 @@ namespace Midias.Sync
                 case "mc.info": Info = j; Name = Track.S(j, "name", 60); break;
                 case "mc.set": Set(j); break;
                 case "mc.time": if (Stream != null) { double t0 = MiniJson.Num(j, 0, "t0"); Stream.T0 = t0; Stream.BufMs = (int)MiniJson.Num(j, 500, "buf"); Speaker.T0 = t0; } break;
+                case "mc.ctlr": if (MiniJson.Str(j, "err") is string ce) CtlFailed?.Invoke(ce); break;
                 case "mc.quiet": Speaker?.Calib(MiniJson.Bool(j, false, "on")); break;
                 case "mc.chirp": Speaker?.AddChirp(MiniJson.Num(j, 0, "at"), MiniJson.Bool(j, false, "click")); break;
                 case "mc.watch":
@@ -382,6 +409,9 @@ namespace Midias.Sync
         Watch _watch; public bool MicOn => _watch != null; void StopWatch() { var w = _watch; _watch = null; if (w != null) Task.Run(new Action(w.Dispose)); }
         /// <summary>내 소리를 d ms 앞당김 (주인이 기억함)</summary>
         public void Adjust(double d) => Host.Send(MiniJson.O("t", "mc.adj", "sid", Sid, "d", d));
+        /// <summary>주인이 나에게 방장을 맡겼는지</summary>
+        public bool IsDj(string me) => MiniJson.Str(Info, "dj") == me; public Action<string> CtlFailed;
+        public void Ctl(string c, object v = null) => Host.Send(MiniJson.O("t", "mc.ctl", "sid", Sid, "c", c, "v", v));
         public void MyVolume(int v) { Vol = v; if (Speaker != null) Speaker.Volume = v; Host.Send(MiniJson.O("t", "mc.vol", "sid", Sid, "vol", v)); }
         public void Suggest(string text) { var l = Links.Parse(text); Host.Send(MiniJson.O("t", "mc.suggest", "sid", Sid, "text", text, "link", l == null ? null : Links.Share(l))); }
         public void OnPacket(byte[] b, IPEndPoint from, long at) { if (Stream != null && Pkt.R32(b, 1) == Stream.Id) Stream.OnPacket(b, from, at); }

@@ -39,6 +39,7 @@ fun NowScreen() {
     var tick by remember { mutableIntStateOf(0) }; LaunchedEffect(Unit) { while (true) { delay(500); tick++ } }
     val line = when (playing.size) { 0 -> t("지금은 모든 기기가 조용합니다.", "All your devices are quiet right now."); 1 -> t("${playing[0].name}에서 재생 중입니다.", "Playing on ${playing[0].name}."); else -> t("기기 ${playing.size}대에서 재생 중입니다.", "Playing on ${playing.size} devices.") }
     NowPage(t("지금 재생", "Now playing"), line) {
+        TopRow(tick)
         if (!Local.allowed) NowSection(t("이 기기의 음악도 보려면", "To see this device's music"), t("Android 의 '알림 접근' 을 허용해야 어떤 앱이 무엇을 재생하는지 알 수 있습니다. Midias 는 알림 내용을 받지 않고 재생 정보만 봅니다.", "Allow Android's “notification access” so Midias can see which app is playing what. It doesn't receive your notifications, only playback info.")) { NowBtn(t("허용 화면 열기", "Open the setting"), kind = Kind.FILL) { access(ctx) } }
         val rows = ds.flatMap { d -> if (d.online && d.s.plays.isNotEmpty()) d.s.plays.take(4).map { d to it } else listOf(d to null) }.sortedBy { (d, p) -> if (p?.playing == true) 0 else if (p != null) 1 else if (d.online) 2 else 3 }
         val one = @Composable { (d, p): Pair<Dev, Play?> -> key(d.id, p?.sid) { if (p != null) PlayerCard(d, p, tick) else QuietCard(d) } }
@@ -80,7 +81,7 @@ private fun PlayerCard(d: Dev, p: Play, tick: Int) = NowBox(pad = 14.dp) {
     }
     if (d.s.vol >= 0) Row(verticalAlignment = Alignment.CenterVertically) { RoundBtn(if (d.s.mute) Icons.AutoMirrored.Outlined.VolumeOff else Icons.AutoMirrored.Outlined.VolumeUp, if (d.s.mute) t("소리 켜기", "Unmute") else t("음소거", "Mute")) { Hub.tap(d.id, null, "mute", !d.s.mute) }; Bar(d.s.vol / 100f, t("볼륨", "Volume"), true, Modifier.weight(1f)) { Hub.tap(d.id, null, "vol", Math.round(it * 100)) } }
     if (!d.me) NowBtn(t("여기서 이어 듣기", "Continue here"), Modifier.fillMaxWidth(), Kind.FILL) { move(d.id, p.sid, Hub.devs().first()) } else NowBtn(t("다른 기기로 넘기기", "Send to another device"), Modifier.fillMaxWidth()) { sheet = "to" }
-    when (sheet) { "queue" -> QueueDialog(d, p) { sheet = null }; "address" -> AddressDialog(p.t) { sheet = null }; "to" -> TargetDialog(d, p) { sheet = null } }
+    when (sheet) { "night" -> NightDialog { sheet = null }; "queue" -> QueueDialog(d, p) { sheet = null }; "address" -> AddressDialog(p.t) { sheet = null }; "to" -> TargetDialog(d, p) { sheet = null } }
 }
 
 @Composable
@@ -88,7 +89,7 @@ private fun CardMenu(open: Boolean, close: () -> Unit, d: Dev, p: Play, sheet: (
     var sub by remember(open) { mutableStateOf("") }
     @Composable fun item(s: String, on: Boolean = true, stay: Boolean = false, a: () -> Unit) = DropdownMenuItem({ Text(s) }, { if (!stay) close(); a() }, enabled = on)
     when (sub) {
-        "sleep" -> { listOf(10, 20, 30, 45, 60, 90).forEach { n -> item(t("${n}분 뒤에 멈춤", "Stop in $n minutes")) { Hub.tap(d.id, null, "sleep", n) } }; item(t("취침 타이머 끄기", "Turn the timer off"), d.s.sleepAt != 0L) { Hub.tap(d.id, null, "sleep", 0) } }
+        "sleep" -> { listOf(10, 20, 30, 45, 60, 90).forEach { n -> item(t("${n}분 뒤에 멈춤", "Stop in $n minutes")) { Hub.tap(d.id, null, "sleep", n) } }; item(t("취침 타이머 끄기", "Turn the timer off"), d.s.sleepAt != 0L) { Hub.tap(d.id, null, "sleep", 0) }; item(t("여러 기기를 함께 (자기 전)", "Several devices together (Bedtime)")) { sheet("night") } }
         "out" -> { d.s.outs.forEach { o -> item((if (o.on) "✓ " else "") + o.name, d.s.canOut) { Hub.tap(d.id, null, "out", o.id) } }; if (!d.s.canOut && d.kind != "pc") item(t("고르는 화면 열기", "Open the output chooser")) { Hub.tap(d.id, null, "out", "panel") } }
         else -> {
             item(t("다른 기기에서 이어 듣기", "Continue on another device")) { sheet("to") }; if (p.hasQueue) item(t("대기열", "Queue")) { sheet("queue") }; item(t("취침 타이머", "Sleep timer"), stay = true) { sub = "sleep" }; if (d.s.outs.isNotEmpty()) item(t("소리 낼 장치", "Output device"), stay = true) { sub = "out" }

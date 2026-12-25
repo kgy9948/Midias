@@ -1,5 +1,29 @@
 # 변경 내역
 
+## 0.10.0 (2026-12-25)
+- **자기 전** ('지금 재생' 위쪽, 폰 포함): 고른 기기들의 소리를 서서히 줄이다가 함께 멈춥니다. 시간은 기기마다 스스로 재기 때문에 폰 화면이 꺼져 있거나 도중에 연결이 끊겨도 멈춥니다. 답이 없던 기기는 이름으로 알려 주고, 다시 연결되면 남은 시간으로 부탁합니다. 줄어드는 동안 볼륨을 올리면 모두 10분 미루고, 멈춘 뒤 볼륨은 원래대로 돌려 놓습니다
+- **오늘의 줄**: 오늘과 어제 어느 기기에서 무엇을 들었는지 한 줄로 보고, 아무 곡이나 듣던 자리부터 이어 듣습니다. 폰도 이제 들은 곡을 자기 안에만 남깁니다 (설정에서 끌 수 있음). 밖에서 폰으로 들은 것도 다시 연결되면 PC 에 보입니다
+- **기기별 소리 기억**: 스피커와 이어폰마다, 낮과 밤을 나눠 늘 듣던 볼륨을 기억했다가 음악이 넘어올 때 그 소리로 맞춥니다. 크게 할 때는 천천히 올립니다
+- **이어 듣기 규칙** (설정): '이 헤드폰으로 듣기 시작하면 폰의 음악 가져오기', '이어폰을 빼면 거실 태블릿으로 보내기' 처럼 정해 둡니다. 옮긴 까닭을 보여 주고 2분 동안 되돌릴 수 있습니다
+- **가사 자리 맞추기** (PC): 시각이 없는 가사에 줄이 들릴 때마다 Space 를 눌러 시각을 넣고, 어긋난 가사는 들리는 줄을 오른쪽 클릭해서 한 번에 맞춥니다. 원래 가사 파일은 고치지 않습니다
+- **함께 듣기 방장**: MusiConnect 에서 한 사람에게 재생 조작과 신청 곡을 맡깁니다. 초대로 온 손님에게도 맡길 수 있고, 주인이 언제든 되찾습니다
+- **실험실 (PC, 기본 꺼짐)**: '방 소리 맞추기' 는 마이크를 둔 자리에서 기기들이 비슷한 크기로 들리게 볼륨을 고릅니다. '곡 사이 빈틈 없애기' 는 내 음악 파일을 들을 때 앞뒤의 무음을 건너뜁니다
+- 내 음악 파일의 곡이 바뀔 때 아주 짧게 비던 소리를 없앴습니다. 다른 MusiConnect 를 듣고 있던 기기에서도 취침 타이머가 소리를 멈춥니다
+- 0.9.x 기기와는 그대로 함께 쓸 수 있습니다. '자기 전' 은 그 기기의 취침 타이머로 부탁하고, 방장은 0.10.0 기기에만 맡길 수 있습니다
+- 명령줄: `midias night 30 --fade 180` · `night status | more | off` · `today` · `today continue <번호>` · `rules` · `volumes` · `connect dj <기기>` · `connect even`
+
+---
+- **Bedtime** (top of "Now playing", also on the phone): fades the chosen devices out and stops them together. Each device keeps its own clock, so it stops even with the phone's screen off or after losing the connection. Devices that didn't answer are named, and asked with the time that is left once they're back. Turn the volume up during the fade and all of them wait 10 more minutes; the volume goes back to normal after stopping
+- **Today's line**: what you heard on which device today and yesterday, and any song goes on from where you left off. Phones now keep a history too, only on the phone itself (can be turned off). What you heard on the go shows up on the PC when the phone is back
+- **Usual volume**: remembers the volume you listen at for each speaker and headphones, day and night apart, and uses it when music moves there. Raising is gradual
+- **Continue rules** (Settings): such as "when listening starts on these headphones, take over from the phone" or "when they're unplugged, send it to the living room tablet". Midias shows why the music moved and lets you undo it for 2 minutes
+- **Aligning lyrics** (PC): press Space as each line starts to time lyrics that have no times, or right-click the line you hear to line up lyrics that are off. Your own lyrics files are never changed
+- **DJ for MusiConnect**: put one person in charge of playback and requests, invited guests included. The host can take it back at any time
+- **Labs (PC, off by default)**: "Even out the room" sets the volumes so that devices sound about equally loud where the microphone is. "No gaps between songs" skips silence at the start and end of your own music files
+- Removed the very short gap between your own music files. The sleep timer now also stops a device that listens along in someone else's MusiConnect
+- Works together with 0.9.x devices as before. Bedtime uses their sleep timer, and only 0.10.0 devices can be the DJ
+- Command line: `midias night 30 --fade 180` · `night status | more | off` · `today` · `today continue <no.>` · `rules` · `volumes` · `connect dj <device>` · `connect even`
+
 ## 0.9.5 (2026-12-25)
 - 누구나 받을 수 있는 첫 버전입니다. 설정과 짝지은 기기는 그대로 이어집니다
 

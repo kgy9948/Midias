@@ -62,15 +62,17 @@ namespace Midias.Sync
         /// <summary>귀로 견주는 딸깍 소리 (6 ms)</summary>
         public static double Click(double p) => p < 0 || p >= 288 ? 0 : 1.6 * Math.Sin(2 * Math.PI * 2500 * p / 48000) * Math.Exp(-p / 60);
         /// <summary>녹음에서 처프를 찾음. from..to 샘플 사이에서 시작 자리와 또렷함(1 = 겨우, 5 이상이면 믿을 만함)</summary>
-        public static double Find(float[] mono, int from, int to, out double q)
+        public static double Find(float[] mono, int from, int to, out double q) => Find(mono, from, to, out q, out _);
+        /// <summary>level: 들린 크기 (낸 소리 그대로면 1)</summary>
+        public static double Find(float[] mono, int from, int to, out double q, out double level)
         {
-            from = Math.Max(0, from); to = Math.Min(mono.Length - Len, to); q = 0; if (to <= from) return double.NaN;
+            from = Math.Max(0, from); to = Math.Min(mono.Length - Len, to); q = level = 0; if (to <= from) return double.NaN;
             var w = new double[Len]; double ww = 0; for (int i = 0; i < Len; i++) { w[i] = At(i); ww += w[i] * w[i]; }
             var c = new double[to - from]; double best = 0; int bi = 0, step = 1; System.Threading.Tasks.Parallel.For(0, c.Length, k => { double s = 0; for (int i = 0; i < Len; i += 1) s += mono[from + k + i] * w[i]; c[k] = Math.Abs(s); });
             for (int k = 0; k < c.Length; k += step) if (c[k] > best) { best = c[k]; bi = k; }
             // 벽에 비친 소리가 더 클 수 있음 → 12 ms 앞까지에서 절반 넘게 큰 첫 봉우리를 고름
             for (int k = Math.Max(1, bi - 576); k < bi; k++) if (c[k] > best * 0.55 && c[k] >= c[k - 1] && c[k] >= c[k + 1]) { int m = k; for (int j = k; j < Math.Min(k + 24, c.Length); j++) if (c[j] > c[m]) m = j; bi = m; break; }
-            double sum = 0; int cnt = 0; for (int k = 0; k < c.Length; k++) if (Math.Abs(k - bi) > 1500) { sum += c[k] * c[k]; cnt++; }
+            level = best / ww; double sum = 0; int cnt = 0; for (int k = 0; k < c.Length; k++) if (Math.Abs(k - bi) > 1500) { sum += c[k] * c[k]; cnt++; }
             q = cnt > 0 ? best / Math.Max(1e-9, Math.Sqrt(sum / cnt) * 4) : 0; double frac = 0;
             if (bi > 0 && bi < c.Length - 1) { double a = c[bi - 1], b = c[bi], d = c[bi + 1], den = a - 2 * b + d; if (Math.Abs(den) > 1e-12) frac = 0.5 * (a - d) / den; }
             return from + bi + frac;

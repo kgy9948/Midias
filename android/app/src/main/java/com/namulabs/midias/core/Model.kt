@@ -49,11 +49,13 @@ class QueueItem(val id: String, val title: String, val artist: String, val now: 
     fun json() = obj("id" to id, "title" to title, "artist" to artist, "now" to now)
     companion object { fun from(j: JSONObject) = QueueItem(j.txt("id", 200), j.txt("title", 300), j.txt("artist", 300), j.bool("now")) }
 }
-class DevState(val plays: List<Play> = emptyList(), val vol: Int = -1, val mute: Boolean = false, val outs: List<OutDev> = emptyList(), val canOut: Boolean = false, val sleepAt: Long = 0, val open: String = "yes", val needAccess: Boolean = false) {
+class DevState(val plays: List<Play> = emptyList(), val vol: Int = -1, val mute: Boolean = false, val outs: List<OutDev> = emptyList(), val canOut: Boolean = false, val sleepAt: Long = 0, val open: String = "yes", val needAccess: Boolean = false,
+    /** 0.10 부터: 그 기기가 할 줄 아는 것 (night · today · dj). 0.9.x 는 보내지 않아 비어 있음 */ val feats: Set<String> = emptySet(), val night: String? = null, val fading: Boolean = false) {
     val main get() = plays.firstOrNull { it.playing } ?: plays.firstOrNull()
     val out get() = outs.firstOrNull { it.on } ?: outs.firstOrNull()
-    fun json() = obj("t" to "state", "plays" to JSONArray(plays.map { it.json() }), "vol" to vol, "mute" to mute, "outs" to JSONArray(outs.map { it.json() }), "canout" to canOut, "open" to open).also { val l = (sleepAt - Mono.now) / 1e9; if (sleepAt != 0L && l > 0) it.put("sleep", l); if (needAccess) it.put("access", false) }
-    companion object { fun from(j: JSONObject) = DevState(j.optJSONArray("plays").objects(12).map(Play::from), j.num("vol", -1.0).toInt(), j.bool("mute"), j.optJSONArray("outs").objects(20).map(OutDev::from), j.bool("canout"), j.num("sleep").coerceIn(0.0, 86400.0).let { if (it > 0) Mono.now + (it * 1e9).toLong() else 0 }, j.txt("open", 5).ifEmpty { "yes" }, !j.bool("access", true)) }
+    fun json() = obj("t" to "state", "plays" to JSONArray(plays.map { it.json() }), "vol" to vol, "mute" to mute, "outs" to JSONArray(outs.map { it.json() }), "canout" to canOut, "open" to open).also { val l = (sleepAt - Mono.now) / 1e9; if (sleepAt != 0L && l > 0) it.put("sleep", l); if (needAccess) it.put("access", false); if (feats.isNotEmpty()) it.put("feat", JSONArray(feats.sorted())); night?.let { n -> it.put("night", n) }; if (fading) it.put("fading", true) }
+    companion object { fun from(j: JSONObject) = DevState(j.optJSONArray("plays").objects(12).map(Play::from), j.num("vol", -1.0).toInt(), j.bool("mute"), j.optJSONArray("outs").objects(20).map(OutDev::from), j.bool("canout"), j.num("sleep").coerceIn(0.0, 86400.0).let { if (it > 0) Mono.now + (it * 1e9).toLong() else 0 }, j.txt("open", 5).ifEmpty { "yes" }, !j.bool("access", true), j.optJSONArray("feat")?.let { a -> (0 until minOf(30, a.length())).mapNotNull { a.opt(it) as? String }.filter { it.length < 20 }.toSet() } ?: emptySet(), j.txt("night", 40).ifEmpty { null }, j.bool("fading"))
+        val MINE = setOf("night", "today", "dj") }
 }
 
 object Links {

@@ -10,11 +10,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.InetSocketAddress
 import kotlin.concurrent.thread
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 class Member(val id: String, val name: String, val kind: String, val guest: Boolean = false, val me: Boolean = false) {
     @Volatile var state = "wait"; @Volatile var vol = 100; @Volatile var mute = false; @Volatile var offsetMs = 0.0; @Volatile var err = 0.0; @Volatile var rtt = -1.0; @Volatile var buf = 0.0; @Volatile var lat = 0.0; @Volatile var lost = 0L; @Volatile var playing = false; @Volatile var note: String? = null; @Volatile var out: String? = null; @Volatile var left: Double? = null
-    internal var link: Link? = null; internal var rx: Receiver? = null
+    @Volatile var canDj = false; internal var link: Link? = null; internal var rx: Receiver? = null
     fun json() = obj("id" to id, "name" to name, "kind" to kind, "guest" to guest, "state" to state, "vol" to vol, "mute" to mute, "offset" to offsetMs, "err" to err, "rtt" to rtt, "buf" to buf, "lost" to lost, "lat" to lat, "playing" to playing, "note" to note)
     companion object { fun from(j: JSONObject) = Member(j.txt("id", 60), j.txt("name", 60), j.txt("kind", 12), j.bool("guest")).apply { state = j.txt("state", 8); vol = j.num("vol", 100.0).toInt(); mute = j.bool("mute"); offsetMs = j.num("offset"); err = j.num("err"); rtt = j.num("rtt", -1.0); playing = j.bool("playing"); note = j.str("note"); left = if (j.has("left") && !j.isNull("left")) j.num("left") else null } }
 }
@@ -33,6 +34,13 @@ class JamHost(private val node: Node, private val mp: MediaProjection?, private 
     init {
         m += Member(node.me.id, node.me.name, node.me.kind, me = true).apply { state = "on" }
         if (mp != null && android.os.Build.VERSION.SDK_INT >= 29) { cap = PhoneCapture(mp) { s, n, t -> synchronized(cl) { cl.push(s, n, t) } }; thread(name = "mn-jam", isDaemon = true) { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO); loop() } } else thread(name = "mn-own", isDaemon = true) { ownLoop() }
+    }
+    // ── 방장: 한 사람에게 재생 조작과 신청 곡을 맡김 (이 세션 안에서만, 주인이 언제든 되찾음) ──
+    @Volatile var dj: String? = null; private set; @Volatile var control: (suspend (String, Any?) -> String?)? = null
+    fun giveDj(id: String?): Boolean { if (id != null) { val x = get(id); if (x == null || x.me || x.state != "on" || !x.canDj) return false }; if (dj != id) { dj = id; sendInfo(); changed() }; return true }
+    private fun ctl(x: Member, j: JSONObject) {
+        val c = j.txt("c", 10); fun res(e: String?) { x.link?.send(obj("t" to "mc.ctlr", "sid" to sid, "c" to c, "err" to e)) }; if (x.id != dj) { res("dj"); return }; if (c == "back") { giveDj(null); return }; if (c == "drop") { dropAsk(j.str("v") ?: return); return }
+        val f = control; if (f == null || c !in setOf("play", "pause", "next", "prev", "seek", "ask")) { res("no"); return }; val v = j.opt("v").takeIf { it != JSONObject.NULL }; com.namulabs.midias.Hub.scope.launch { res(runCatching { f(c, v) }.getOrElse { Log.err("방장 조작", it); "failed" }) }
     }
     val members get() = synchronized(lock) { m.toList() }; fun get(id: String) = synchronized(lock) { m.find { it.id == id } }
     val error get() = cap?.error; val streamId get() = sh?.id ?: 0
@@ -63,15 +71,15 @@ class JamHost(private val node: Node, private val mp: MediaProjection?, private 
             val x = old ?: Member(l.id, l.name, l.kind, l.guest).also { it.offsetMs = l.peer?.offsetMs ?: 0.0; it.vol = l.peer?.groupVol ?: 100; m += it }; x.link = l; x.state = "wait"; x.note = null }
         if (tell) l.send(obj("t" to "mc.invite", "sid" to sid, "name" to name, "mode" to mode, "ask" to false)); changed(); return null
     }
-    fun drop(id: String, state: String? = null) { val x = synchronized(lock) { val x = m.find { it.id == id && !it.me } ?: return; if (state == null) m.remove(x) else x.state = state; x }; sh?.remove(id); x.rx = null; if (state == null) x.link?.send(obj("t" to "mc.end", "sid" to sid)); sendInfo(); changed() }
+    fun drop(id: String, state: String? = null) { if (id == dj) dj = null; val x = synchronized(lock) { val x = m.find { it.id == id && !it.me } ?: return; if (state == null) m.remove(x) else x.state = state; x }; sh?.remove(id); x.rx = null; if (state == null) x.link?.send(obj("t" to "mc.end", "sid" to sid)); sendInfo(); changed() }
     fun linkDown(l: Link) { val x = get(l.id); if (x != null && x.link === l) drop(x.id, "gone") }
     fun onMessage(l: Link, j: JSONObject) {
         if (j.str("sid") != sid) return; var x = get(l.id)
         when (j.str("t")) {
-            "mc.join" -> { if (x == null || x.state == "gone" || x.state == "no") { if (invite(l, false) == "full") { l.send(obj("t" to "mc.end", "sid" to sid, "why" to "full")); return }; x = get(l.id) }; x!!.link = l; x.state = "on"; x.note = null
+            "mc.join" -> { if (x == null || x.state == "gone" || x.state == "no") { if (invite(l, false) == "full") { l.send(obj("t" to "mc.end", "sid" to sid, "why" to "full")); return }; x = get(l.id) }; x!!.link = l; x.state = "on"; x.note = null; x.canDj = j.optJSONArray("feat")?.let { a -> (0 until a.length()).any { a.opt(it) == "dj" } } == true
                 if (sh != null) { val r = sh.add(x.id, x.name); x.rx = r; l.send(obj("t" to "mc.start", "sid" to sid, "name" to name, "stream" to (sh.id.toLong() and 0xffffffffL), "key" to Cr.b64(sh.key), "codec" to codec.name, "slot" to r.slot, "t0" to t0, "buf" to bufMs, "port" to node.port, "vol" to x.vol, "mute" to x.mute, "offset" to x.offsetMs, "master" to master)) } else l.send(obj("t" to "mc.start", "sid" to sid, "name" to name, "own" to true)); sendInfo(); changed() }
             "mc.no" -> { x ?: return; drop(x.id, "no"); x.note = j.txt("why", 40) }
-            "mc.leave" -> x?.let { drop(it.id, "gone") }
+            "mc.leave" -> x?.let { drop(it.id, "gone") }; "mc.ctl" -> x?.let { ctl(it, j) }
             "mc.stat" -> x?.apply { err = j.num("err"); rtt = j.num("rtt", -1.0); buf = j.num("buf"); lost = j.num("lost").toLong(); lat = j.num("lat"); playing = j.bool("playing"); note = j.str("note"); outNow(this, j.txt("out", 160)) }
             "mc.suggest" -> { val text = j.txt("text", 200).trim(); val link = Links.web(j.str("link")); if (suggest && x != null && (text != "" || link != null)) { synchronized(lock) { if (asks.size < 50 && asks.count { it.by == x.name } < 10) asks += Ask(Cr.hex(Cr.rand(4)), x.name, text, link) }; sendInfo(); changed() } }
             "mc.adj" -> x?.let { setMember(it.id, offset = it.offsetMs + j.num("d").coerceIn(-50.0, 50.0)) }
@@ -96,7 +104,7 @@ class JamHost(private val node: Node, private val mp: MediaProjection?, private 
     fun nowPlay(): Play? { val f = follow() ?: return null; if (mode != "share") return f; return heard(f) }
     /** 앱이 말하는 위치 → 이 세션에서 모두에게 들리는 위치 */
     fun heard(p: Play): Play = if (mode != "share" || !p.playing || p.hold) p else Play.from(p.json()).also { it.pos = maxOf(0.0, p.now - bufMs / 1000.0 * p.rate) }
-    fun info() = obj("t" to "mc.info", "sid" to sid, "name" to name, "mode" to mode, "suggest" to suggest, "buf" to bufMs, "master" to master, "members" to JSONArray(members.filter { it.state == "on" || it.state == "wait" }.map { it.json() }), "asks" to JSONArray(askList.map { it.json() })).also { j -> nowPlay()?.let { j.put("now", it.json()) } }
+    fun info() = obj("t" to "mc.info", "sid" to sid, "name" to name, "mode" to mode, "suggest" to suggest, "buf" to bufMs, "master" to master, "members" to JSONArray(members.filter { it.state == "on" || it.state == "wait" }.map { it.json() }), "asks" to JSONArray(askList.map { it.json() })).also { j -> nowPlay()?.let { j.put("now", it.json()) }; dj?.let { j.put("dj", it) } }
     private fun sendInfo() { val j = info(); members.forEach { if (it.state == "on") it.link?.send(j) } }
     fun joinUri() = "midias://join?id=" + node.me.id + "&n=" + Links.enc(name) + "&k=" + Cr.b64(token) + "&a=" + node.myAddrs().joinToString(",")
     fun close() { if (stop) return; stop = true; clicking = false; members.forEach { it.link?.send(obj("t" to "mc.end", "sid" to sid)) }; cap?.close(); runCatching { mp?.stop() } }
@@ -121,6 +129,7 @@ class JamGuest(node: Node, val host: Link, j: JSONObject, private val changed: (
             "mc.info" -> { info = j; name = j.txt("name", 60) }
             "mc.set" -> set(j)
             "mc.time" -> stream?.let { s -> s.t0 = j.num("t0"); s.bufMs = j.num("buf", 500.0).toInt(); speaker?.t0 = s.t0 }
+            "mc.ctlr" -> j.str("err")?.let { com.namulabs.midias.Hub.say(com.namulabs.midias.Hub.why(it)) }
             "mc.quiet" -> speaker?.calib(j.bool("on"))
             "mc.chirp" -> speaker?.addChirp(j.num("at"), j.bool("click"))
             "mc.watch" -> { val on = j.bool("on"); speaker?.markK = if (on) j.num("k", -1.0).toInt() else -1; watch?.close(); watch = null; val a = j.optJSONArray("ks"); if (on && a != null && stream != null) { val why = micWhy(); if (why != null) host.send(obj("t" to "mc.mark", "sid" to sid, "err" to why)) else watch = Watch(IntArray(minOf(Mark.KINDS, a.length())) { a.optInt(it).coerceIn(0, Mark.KINDS - 1) }, stream.clock::toRemote, { watch = null; host.send(obj("t" to "mc.mark", "sid" to sid, "err" to "mic")); changed() }) { from, r -> host.send(obj("t" to "mc.mark", "sid" to sid, "from" to from, "r" to nums(r))) } } }
@@ -138,6 +147,9 @@ class JamGuest(node: Node, val host: Link, j: JSONObject, private val changed: (
     /** 내 소리를 d ms 앞당김 (주인이 기억함) */
     fun adjust(d: Double) { host.send(obj("t" to "mc.adj", "sid" to sid, "d" to d)) }
     fun myVolume(v: Int) { vol = v; speaker?.volume = v; host.send(obj("t" to "mc.vol", "sid" to sid, "vol" to v)) }
+    /** 주인이 나에게 방장을 맡겼는지 */
+    val isDj get() = info?.str("dj") == com.namulabs.midias.Hub.node.me.id
+    fun ctl(c: String, v: Any? = null) { host.send(obj("t" to "mc.ctl", "sid" to sid, "c" to c, "v" to v)) }
     fun suggest(text: String) { host.send(obj("t" to "mc.suggest", "sid" to sid, "text" to text, "link" to Links.parse(text)?.let(Links::share))) }
     fun onPacket(b: ByteArray, n: Int, from: InetSocketAddress, at: Long) { if (stream != null && Pkt.r32(b, 1) == stream.id) stream.onPacket(b, n, from, at) }
     fun leave() { host.send(obj("t" to "mc.leave", "sid" to sid)); close() }
