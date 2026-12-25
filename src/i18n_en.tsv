@@ -587,3 +587,10 @@ MusiConnect 에서 마이크를 둔 자리에 모든 기기가 비슷한 크기�
 MusiConnect 로 내 음악 파일을 들을 때, 곡 앞뒤의 무음을 최대 10초까지 건너뛰어 바로 이어 줍니다. 일부러 넣은 침묵도 건너뜁니다. 다른 앱의 재생에는 쓰지 못합니다.	When MusiConnect plays your own music files, up to 10 seconds of silence at the start and end of each song is skipped. Silence that belongs there is skipped too. It can't work for other apps.
 connect volume <0-100> | offset <ms | +1 | -1> [--device <기기>]	connect volume <0-100> | offset <ms | +1 | -1> [--device <device>]
 connect clicks on|off | watch [off] [--mic <기기>]	connect clicks on|off | watch [off] [--mic <device>]
+재생할 수 없어 멈췄습니다	Nothing here can be played, so playback stopped
+재생할 수 없는 파일을 건너뛰었습니다	Skipped a file that can't be played
+다른 프로그램이 클립보드를 쓰고 있어 복사하지 못했습니다. 다시 눌러 주세요.	Couldn't copy because another program is using the clipboard. Please try again.
+시작하지 못했습니다.	Couldn't start.
+맨 위로	Move to top
+저장했습니다.	Saved.
+파일로 저장하지 못했습니다. 그 파일이 다른 프로그램에 열려 있거나 쓸 수 없는 폴더입니다.	Couldn't save the file. It may be open in another program, or the folder can't be written to.

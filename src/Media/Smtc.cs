@@ -70,15 +70,20 @@ namespace Midias
 
     public sealed class Smtc : IMedia, IDisposable
     {
-        sealed class S { public GlobalSystemMediaTransportControlsSession G; public string Sid; public Play P; public bool PropsDirty = true; public PosTrack Pos = new PosTrack(); public long Ev; }
+        sealed class S { public GlobalSystemMediaTransportControlsSession G; public string Sid; public Play P; public bool PropsDirty = true; public PosTrack Pos = new PosTrack(); public long Ev, Rest; }      // Rest: 답하지 않는 앱을 잠시 건너뛸 때까지
         GlobalSystemMediaTransportControlsSessionManager _m; readonly List<S> _s = new List<S>(); readonly object _l = new object(); readonly ArtStore _art; readonly Timer _t; int _busy, _again, _step; public event Action Changed; public string Error;
         public Smtc(ArtStore art) { _art = art; _t = new Timer(_ => Refresh(), null, Timeout.Infinite, Timeout.Infinite); Task.Run(Init); }
         async Task Init()
         {
-            try { _m = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync(); _m.SessionsChanged += (a, b) => Soon(true); Soon(true); }
-            catch (Exception ex) { Error = ex.Message; Kit.Log("Windows 미디어 세션을 열지 못함: " + ex.Message); }
+            // 로그온 직후에는 Windows 쪽이 아직 준비되지 않았을 수 있음 → 될 때까지 다시
+            for (int i = 0; !_gone; i++)
+            {
+                try { var m = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync(); m.SessionsChanged += (a, b) => Soon(true); _m = m; Error = null; Soon(true); return; }
+                catch (Exception ex) { Error = ex.Message; if (i == 0) Kit.Log("Windows 미디어 세션을 열지 못함: " + ex.Message); }
+                await Task.Delay(Math.Min(60, 3 << Math.Min(i, 5)) * 1000);
+            }
         }
-        bool _list; void Soon(bool list = false) { if (list) _list = true; _step = 0; try { _t.Change(60, Timeout.Infinite); } catch { } }   // 사건이 몰려 와도 한 번에
+        volatile bool _gone; bool _list; void Soon(bool list = false) { if (list) _list = true; _step = 0; try { _t.Change(60, Timeout.Infinite); } catch { } }   // 사건이 몰려 와도 한 번에
         static readonly int[] Again = { 300, 1000, 3000, 15000 };   // 앱이 위치를 뒤늦게 고치는 일이 있어 잠시 뒤 다시 봄. 그 뒤로는 15초마다
         void Refresh()
         {
@@ -86,7 +91,7 @@ namespace Midias
             try
             {
                 if (_list || _s.Count == 0) { _list = false; Relist(); }
-                List<S> l; lock (_l) l = _s.ToList(); foreach (var s in l) try { Read(s); } catch { }
+                List<S> l; lock (_l) l = _s.ToList(); foreach (var s in l) if (Mono.True >= s.Rest) try { Read(s); } catch (TimeoutException) { s.Rest = Mono.True + 60_000_000_000L; Kit.Log("재생 정보에 답하지 않는 앱이 있어 1분 동안 건너뜀"); } catch { }
                 Changed?.Invoke();
             }
             catch (Exception ex) { Kit.Log("미디어 세션 읽기 오류: " + ex.Message); _list = true; }
@@ -100,7 +105,7 @@ namespace Midias
                 foreach (var g in now)
                 {
                     string app = g.SourceAppUserModelId ?? ""; if (app.IndexOf("Midias", StringComparison.OrdinalIgnoreCase) >= 0) continue; used.TryGetValue(app, out int k); used[app] = k + 1;
-                    var s = new S { G = g, Sid = app + (k > 0 ? "#" + k : "") }; var old = _s.FirstOrDefault(x => x.Sid == s.Sid); if (old != null) { s.P = old.P; s.Pos = old.Pos; s.Ev = old.Ev; Unhook(old); }
+                    var s = new S { G = g, Sid = app + (k > 0 ? "#" + k : "") }; var old = _s.FirstOrDefault(x => x.Sid == s.Sid); if (old != null) { s.P = old.P; s.Pos = old.Pos; s.Ev = old.Ev; s.Rest = old.Rest; Unhook(old); }
                     g.MediaPropertiesChanged += OnProps; g.PlaybackInfoChanged += OnPlay; g.TimelinePropertiesChanged += OnTime; n.Add(s);
                 }
                 foreach (var o in _s) if (n.All(x => x.Sid != o.Sid)) Unhook(o); _s.Clear(); _s.AddRange(n);
@@ -117,10 +122,11 @@ namespace Midias
             var g = s.G; string app = g.SourceAppUserModelId ?? ""; var p = new Play { Sid = s.Sid, App = app, AppName = AppNames.Of(app) };
             if (s.PropsDirty || s.P == null)
             {
-                s.PropsDirty = false; var mp = Audio.Tags.Await(g.TryGetMediaPropertiesAsync()); var t = new Track { Title = mp.Title ?? "", Artist = !string.IsNullOrEmpty(mp.Artist) ? mp.Artist : mp.AlbumArtist ?? "", Album = mp.AlbumTitle ?? "" };
+                s.PropsDirty = false; GlobalSystemMediaTransportControlsSessionMediaProperties mp; try { mp = Audio.Tags.Await(g.TryGetMediaPropertiesAsync(), 4000); } catch { s.PropsDirty = true; throw; }      // 못 읽었으면 다음에 다시 (안 그러면 앞 곡의 제목이 남음)
+                 var t = new Track { Title = mp.Title ?? "", Artist = !string.IsNullOrEmpty(mp.Artist) ? mp.Artist : mp.AlbumArtist ?? "", Album = mp.AlbumTitle ?? "" };
                 if (t.Artist.EndsWith(" - Topic")) t.Artist = t.Artist.Substring(0, t.Artist.Length - 8);
                 if (s.P != null && s.P.T.Key == t.Key) { t.Art = s.P.T.Art; t.Yt = s.P.T.Yt; }
-                if (mp.Thumbnail != null) try { using (var st = Audio.Tags.Await(mp.Thumbnail.OpenReadAsync())) using (var i = System.IO.WindowsRuntimeStreamExtensions.AsStreamForRead(st)) { var ms = new MemoryStream(); i.CopyTo(ms); t.Art = _art.Put(ms.ToArray()) ?? t.Art; } } catch { }
+                if (mp.Thumbnail != null) try { using (var st = Audio.Tags.Await(mp.Thumbnail.OpenReadAsync(), 4000)) using (var i = System.IO.WindowsRuntimeStreamExtensions.AsStreamForRead(st)) { var ms = new MemoryStream(); i.CopyTo(ms); t.Art = _art.Put(ms.ToArray()) ?? t.Art; } } catch { }
                 if (AppNames.IsBrowser(app)) { var site = AppNames.SiteOf(t.Title); if (site != null) p.AppName = site + " (" + p.AppName + ")"; } p.T = t;
             }
             else { p.T = s.P.T; p.AppName = s.P.AppName; }
@@ -137,7 +143,7 @@ namespace Midias
         public bool Cmd(string sid, string c, object v)
         {
             GlobalSystemMediaTransportControlsSession g; lock (_l) g = _s.FirstOrDefault(s => s.Sid == sid)?.G; if (g == null) return false;
-            bool Do(IAsyncOperation<bool> op) { try { return Audio.Tags.Await(op); } catch (Exception ex) { Kit.Log("미디어 조작 실패 (" + c + "): " + ex.Message); return false; } }
+            bool Do(IAsyncOperation<bool> op) { try { return Audio.Tags.Await(op, 5000); } catch (Exception ex) { Kit.Log("미디어 조작 실패 (" + c + "): " + ex.Message); return false; } }
             bool ok; switch (c)
             {
                 case "play": ok = Do(g.TryPlayAsync()); break; case "pause": ok = Do(g.TryPauseAsync()); break; case "next": ok = Do(g.TrySkipNextAsync()); break; case "prev": ok = Do(g.TrySkipPreviousAsync()); break;
@@ -147,7 +153,7 @@ namespace Midias
             if (ok && c == "seek") lock (_l) { var s = _s.FirstOrDefault(x => x.Sid == sid); if (s?.P != null) { s.Pos.Seek(Convert.ToDouble(v), Mono.Now); s.P.Pos = Convert.ToDouble(v); s.P.At = Mono.Now; } }
             Soon(); return ok;
         }
-        public void Dispose() { _t.Dispose(); lock (_l) { foreach (var s in _s) Unhook(s); _s.Clear(); } }
+        public void Dispose() { _gone = true; _t.Dispose(); lock (_l) { foreach (var s in _s) Unhook(s); _s.Clear(); } }
     }
 
     /// <summary>시험용 가짜 재생 (MIDIAS_TEST=1). MIDIAS_TEST_MEDIA 에 처음 상태 JSON 을 줌. 사용자의 진짜 재생은 읽지도 건드리지도 않음</summary>

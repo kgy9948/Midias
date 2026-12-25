@@ -67,8 +67,10 @@ class NavItem(val key: String, val icon: ImageVector, val label: String, val bad
 @Composable
 fun NowScaffold(items: List<NavItem>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier, hide: Boolean = false, footer: String? = null, content: @Composable () -> Unit) {
     val l = LocalLook.current; val w = wide()
+    // 폰을 돌리면 메뉴가 아래 ↔ 옆으로 옮겨 가며 화면이 새로 만들어져, 열어 둔 창과 쓰던 글이 사라졌음 → 같은 화면을 옮겨 붙임
+    val now by rememberUpdatedState(content); val page = remember { movableContentOf { now() } }
     if (w == Wide.COMPACT) Column(modifier.fillMaxSize().background(l.window)) {
-        Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding().then(if (hide) Modifier.navigationBarsPadding() else Modifier)) { Settle(selected, content) }
+        Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding().then(if (hide) Modifier.navigationBarsPadding() else Modifier)) { Settle(selected, page) }
         if (!hide) if (l.claude) ClaudeBar(items, selected, onSelect) else NavigationBar(containerColor = l.surface, tonalElevation = 0.dp) {
             val fs = (12 / maxOf(1f, LocalDensity.current.fontScale / 1.12f)).sp      // 큰 글자에서도 긴 이름이 잘리지 않게
             items.forEach { NavigationBarItem(it.key == selected, { onSelect(it.key) }, { NavIcon(it) }, label = { Text(it.label, fontSize = fs, maxLines = 1, overflow = TextOverflow.Ellipsis) }) }
@@ -76,7 +78,7 @@ fun NowScaffold(items: List<NavItem>, selected: String, onSelect: (String) -> Un
     }
     else Box(modifier.fillMaxSize().background(l.window).windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
         val nav = if (hide) 0.dp else if (l.claude) MARGIN + 1.dp else 88.dp
-        Box(Modifier.fillMaxSize().padding(start = nav).statusBarsPadding().navigationBarsPadding()) { Settle(selected, content) }
+        Box(Modifier.fillMaxSize().padding(start = nav).statusBarsPadding().navigationBarsPadding()) { Settle(selected, page) }
         if (!hide) if (l.claude) ClaudeMargin(items, selected, onSelect, footer) else Row(Modifier.fillMaxHeight()) {
             NavigationRail(Modifier.width(87.dp), containerColor = l.surface) {
                 Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).selectableGroup(), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {

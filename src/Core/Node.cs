@@ -89,10 +89,9 @@ namespace Midias
         {
             try
             {
-                if (!File.Exists(PeerPath)) return;
-                foreach (var o in MiniJson.Arr(MiniJson.Parse(File.ReadAllText(PeerPath, Encoding.UTF8))) ?? new List<object>())
+                foreach (var o in MiniJson.Arr(Store.Read(PeerPath)) ?? new List<object>())
                 {
-                    byte[] key; try { key = ProtectedData.Unprotect(Convert.FromBase64String(MiniJson.Str(o, "key")), Ent, DataProtectionScope.CurrentUser); } catch { Kit.Log("기기 열쇠를 읽지 못함 (다른 계정에서 옮겨 온 설정)"); continue; }
+                    byte[] key; try { key = ProtectedData.Unprotect(Convert.FromBase64String(MiniJson.Str(o, "key")), Ent, DataProtectionScope.CurrentUser); } catch { Kit.Log("기기 열쇠를 읽지 못함 (다른 계정에서 옮겨 온 설정)"); _sealed.Add(o); continue; }
                     var p = new Peer { Id = MiniJson.Str(o, "id"), Name = MiniJson.Str(o, "name"), Kind = MiniJson.Str(o, "kind") ?? "phone", Key = key, MayControl = MiniJson.Bool(o, true, "control"), MayOpen = MiniJson.Bool(o, true, "open"), OffsetMs = MiniJson.Num(o, 0, "offset"), GroupVol = (int)MiniJson.Num(o, 100, "gvol") };
                     if (DateTime.TryParse(MiniJson.Str(o, "seen"), null, System.Globalization.DateTimeStyles.RoundtripKind, out var d)) p.Seen = d;
                     foreach (var a in MiniJson.Arr(MiniJson.Get(o, "addrs")) ?? new List<object>()) if (a is string s) p.Addrs.Add(s);
@@ -101,14 +100,13 @@ namespace Midias
             }
             catch (Exception ex) { Kit.Log("기기 목록 읽기 실패: " + ex.Message); }
         }
-        readonly object _saving = new object(); [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)] static extern bool MoveFileEx(string from, string to, int flags);
+        readonly object _saving = new object(); readonly List<object> _sealed = new List<object>();      // 지금은 열지 못한 기기 (Windows 가 열쇠를 잠깐 못 풀 때가 있음) → 버리지 않고 그대로 다시 적음
         public void Save()
         {
             lock (_saving) try            // 여러 연결이 한꺼번에 저장하면 같은 임시 파일에서 부딪쳐 하나가 사라졌음
             {
-                List<object> l; lock (_lock) l = _peers.Select(p => (object)MiniJson.O("id", p.Id, "name", p.Name, "kind", p.Kind, "key", Convert.ToBase64String(ProtectedData.Protect(p.Key, Ent, DataProtectionScope.CurrentUser)), "addrs", p.Addrs.Cast<object>().ToList(), "control", p.MayControl, "open", p.MayOpen, "offset", p.OffsetMs, "gvol", p.GroupVol, "seen", p.Seen.ToString("o"))).ToList();
-                var tmp = PeerPath + ".tmp"; File.WriteAllText(tmp, MiniJson.Write(l), new UTF8Encoding(false));
-                if (!MoveFileEx(tmp, PeerPath, 9)) throw new IOException("" + System.Runtime.InteropServices.Marshal.GetLastWin32Error());      // 바꿔 넣는 동안에도 파일이 없는 순간이 없음 (File.Replace 는 있음)
+                List<object> l; lock (_lock) l = _peers.Select(p => (object)MiniJson.O("id", p.Id, "name", p.Name, "kind", p.Kind, "key", Convert.ToBase64String(ProtectedData.Protect(p.Key, Ent, DataProtectionScope.CurrentUser)), "addrs", p.Addrs.Cast<object>().ToList(), "control", p.MayControl, "open", p.MayOpen, "offset", p.OffsetMs, "gvol", p.GroupVol, "seen", p.Seen.ToString("o"))).Concat(_sealed.Where(o => _peers.All(p => p.Id != MiniJson.Str(o, "id")))).ToList();
+                Store.Write(PeerPath, MiniJson.Write(l), true);
             }
             catch (Exception ex) { Kit.Log("기기 목록 저장 실패: " + ex.Message); }
         }
@@ -472,7 +470,7 @@ namespace Midias
             if (addrs == null) return;
             lock (_lock)
             {
-                foreach (var a in addrs.OfType<string>().Take(6)) { var s = Split(a); if (IPAddress.TryParse(s.Key, out var ip) && !IPAddress.IsLoopback(ip) | _loop && !p.Addrs.Contains(a)) p.Addrs.Add(a); }
+                int at = Math.Min(1, p.Addrs.Count); foreach (var a in addrs.OfType<string>().Take(6)) { var s = Split(a); if (IPAddress.TryParse(s.Key, out var ip) && !IPAddress.IsLoopback(ip) | _loop && !p.Addrs.Contains(a)) p.Addrs.Insert(at++, a); }      // 방금 들은 주소가 옛 주소 열 개에 밀려 버려지지 않게
                 if (p.Addrs.Count > 10) p.Addrs.RemoveRange(10, p.Addrs.Count - 10);
             }
             Save();

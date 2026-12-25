@@ -33,12 +33,12 @@ namespace Midias
         public double Dur;                      // 이 가사를 만든 음원의 길이 (모르면 0)
         /// <summary>듣는 곡과 음원 길이가 다름: 다른 버전의 가사라 시각이 어긋날 수 있음 (초, + 면 가사 쪽이 긺)</summary>
         public double Off(double dur) => Dur > 0 && dur > 0 && Math.Abs(Dur - dur) > Lyrics.Near ? Dur - dur : 0;
-        static readonly Regex Tm = new Regex(@"\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]", RegexOptions.Compiled);
+        static readonly Regex Tm = new Regex(@"\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]", RegexOptions.Compiled), Word = new Regex(@"<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>\s?", RegexOptions.Compiled);      // 낱말마다 적힌 시각은 화면에 보이지 않게
         public static Lyric Parse(string s, string from)
         {
             var l = new Lyric { From = from }; double off = 0; var mo = Regex.Match(s, @"\[offset:\s*([+-]?\d+)\]", RegexOptions.IgnoreCase); if (mo.Success) off = double.Parse(mo.Groups[1].Value, CultureInfo.InvariantCulture) / 1000;
             var ml = Regex.Match(s, @"\[length:\s*(\d+):(\d+(?:\.\d+)?)\]", RegexOptions.IgnoreCase); if (ml.Success && double.TryParse(ml.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double sec)) l.Dur = int.Parse(ml.Groups[1].Value) * 60 + sec;
-            foreach (var raw in s.Replace("\r", "").Split('\n')) { var ms = Tm.Matches(raw); if (ms.Count == 0) { if (!Regex.IsMatch(raw, @"^\s*\[[a-z]+:", RegexOptions.IgnoreCase)) l.Lines.Add(new KeyValuePair<double, string>(-1, raw.Trim())); continue; } string text = Tm.Replace(raw, "").Trim(); foreach (Match m in ms) { string f = m.Groups[3].Value; l.Lines.Add(new KeyValuePair<double, string>(Math.Max(0, int.Parse(m.Groups[1].Value) * 60 + int.Parse(m.Groups[2].Value) + (f == "" ? 0 : int.Parse(f) / Math.Pow(10, f.Length)) - off), text)); } }
+            foreach (var raw in s.Replace("\r", "").Split('\n')) { var ms = Tm.Matches(raw); if (ms.Count == 0) { if (!Regex.IsMatch(raw, @"^\s*\[[a-z]+:", RegexOptions.IgnoreCase)) l.Lines.Add(new KeyValuePair<double, string>(-1, raw.Trim())); continue; } string text = Word.Replace(Tm.Replace(raw, ""), "").Trim(); foreach (Match m in ms) { string f = m.Groups[3].Value; l.Lines.Add(new KeyValuePair<double, string>(Math.Max(0, int.Parse(m.Groups[1].Value) * 60 + int.Parse(m.Groups[2].Value) + (f == "" ? 0 : int.Parse(f) / Math.Pow(10, f.Length)) - off), text)); } }
             l.Synced = l.Lines.Count(x => x.Key >= 0) >= 2; if (l.Synced) l.Lines = l.Lines.Where(x => x.Key >= 0).OrderBy(x => x.Key).ToList(); else l.Lines = l.Lines.Select(x => new KeyValuePair<double, string>(-1, x.Value)).ToList(); return l.Lines.Any(x => x.Value != "") ? l : null;
         }
         const double Lead = 0.03;               // 그리는 데 걸리는 만큼 미리
@@ -53,9 +53,9 @@ namespace Midias
     {
         public const int Step = 100, Max = 10000, BtDefault = 150;       // Windows 앱은 블루투스가 늦게 들리는 만큼을 모름 → 흔한 만큼을 처음 값으로
         static Dictionary<string, object> _d; static readonly object L = new object(); static string PathOf => Path.Combine(Kit.DataDir, "lyrics-sync.json");
-        static Dictionary<string, object> D { get { if (_d == null) try { _d = File.Exists(PathOf) ? MiniJson.Obj(MiniJson.Parse(File.ReadAllText(PathOf, Encoding.UTF8))) : null; } catch { } return _d ?? (_d = new Dictionary<string, object>()); } }
+        static Dictionary<string, object> D => _d ?? (_d = Store.Map(PathOf));
         static int? Get(string k) { lock (L) return D.TryGetValue(k, out var v) && v is double d ? (int)d : v is int i ? i : (int?)null; }
-        static void Put(string k, int? v) { lock (L) { if (v == null) D.Remove(k); else { if (D.Count > 4000) D.Clear(); D[k] = (double)Math.Max(-Max, Math.Min(Max, v.Value)); } try { File.WriteAllText(PathOf, MiniJson.Write(D), new UTF8Encoding(false)); } catch (Exception ex) { Kit.Log("가사 싱크 저장 실패: " + ex.Message); } } }
+        static void Put(string k, int? v) { lock (L) { if (v == null) D.Remove(k); else { Store.Trim(D, 4000); D[k] = (double)Math.Max(-Max, Math.Min(Max, v.Value)); } try { Store.Write(PathOf, MiniJson.Write(D)); } catch (Exception ex) { Kit.Log("가사 싱크 저장 실패: " + ex.Message); } } }
         static string SongKey(Track t) => "song|" + t.Key;
         static string OutKey(string dev, OutDev o) => "out|" + dev + "|" + o?.Kind + "|" + o?.Name;
         public static int Song(Track t) => Get(SongKey(t)) ?? 0;
@@ -84,7 +84,7 @@ namespace Midias
         {
             try { var m = MineOf(t); if (File.Exists(m)) { var l = Lyric.Parse(File.ReadAllText(m, Encoding.UTF8), "mine"); if (l?.Synced == true) return l; } } catch { }
             var c = new List<string>(); if (file != null) c.Add(Path.ChangeExtension(file, ".lrc")); c.Add(Path.Combine(Dir, Safe(t.Artist + " - " + t.Title) + ".lrc")); c.Add(Path.Combine(Dir, Safe(t.Title) + ".lrc"));
-            foreach (var f in c) try { if (File.Exists(f)) { var l = Lyric.Parse(File.ReadAllText(f, Encoding.UTF8), "file"); if (l != null) return l; } } catch { }
+            foreach (var f in c) try { if (File.Exists(f)) { var l = Lyric.Parse(OldText.Read(f), "file"); if (l != null) return l; } } catch { }
             try { return Cached(t); } catch { return null; }
         }
 
@@ -95,7 +95,7 @@ namespace Midias
         {
             var sb = new StringBuilder(); if (t.Dur > 0) sb.Append("[length:" + ((int)t.Dur / 60).ToString("00") + ":" + (t.Dur % 60).ToString("00.00", CultureInfo.InvariantCulture) + "]\n"); double last = 0;
             for (int i = 0; i < Math.Min(lines.Count, at.Count); i++) { last = Math.Max(last, at[i]); sb.Append("[" + ((int)last / 60).ToString("00") + ":" + (last % 60).ToString("00.00", CultureInfo.InvariantCulture) + "]" + lines[i] + "\n"); }
-            File.WriteAllText(MineOf(t), sb.ToString(), new UTF8Encoding(false)); return Lyric.Parse(sb.ToString(), "mine");
+            Store.Write(MineOf(t), sb.ToString()); return Lyric.Parse(sb.ToString(), "mine");
         }
         public static void DropMine(Track t) { try { File.Delete(MineOf(t)); } catch (Exception ex) { Kit.Log("가사 시각 지우기 실패: " + ex.Message); } }
 

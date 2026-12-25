@@ -47,6 +47,7 @@ namespace Midias.Audio
         [DllImport("mfplat.dll")] static extern int MFStartup(int ver, int flags);
         [DllImport("mfplat.dll")] static extern int MFCreateMediaType(out IMFAttributes t);
         [DllImport("mfreadwrite.dll")] static extern int MFCreateSourceReaderFromURL([MarshalAs(UnmanagedType.LPWStr)] string url, IntPtr attr, out IMFSourceReader r);
+        [DllImport("mfplat.dll")] static extern int MFCreateMFByteStreamOnStream(System.Runtime.InteropServices.ComTypes.IStream s, out IntPtr bs); [DllImport("mfreadwrite.dll")] static extern int MFCreateSourceReaderFromByteStream(IntPtr bs, IntPtr attr, out IMFSourceReader r);
         static Guid Major = new Guid("48eba18e-f8c9-4687-bf11-0a74c9f96a8f"), Sub = new Guid("f7e34c9a-42e8-4714-b74b-cb29d72c35e5"), AudioT = new Guid("73647561-0000-0010-8000-00AA00389B71"), FloatT = new Guid("00000003-0000-0010-8000-00AA00389B71"),
             RateK = new Guid("5faeeae7-0290-4c31-9e8a-c534f68d9dba"), ChK = new Guid("37e48bf5-645e-4c5b-89de-ada9e29b696a"), DurK = new Guid("6c990d33-bb8e-477a-8598-0d5d96fcd88a");
         const int First = unchecked((int)0xFFFFFFFD), All = unchecked((int)0xFFFFFFFE), Src = unchecked((int)0xFFFFFFFF);
@@ -56,11 +57,23 @@ namespace Midias.Audio
 
         public AudioFile(string path)
         {
-            if (!_up) { Com.Check(MFStartup(0x20070, 1)); _up = true; }
-            Com.Check(MFCreateSourceReaderFromURL(path, IntPtr.Zero, out _r));
+            if (!_up) { Com.Check(MFStartup(0x20070, 1)); _up = true; } _path = path; _ext = Path.GetExtension(path).ToLowerInvariant();
+            try { Com.Check(MFCreateSourceReaderFromURL(path, IntPtr.Zero, out _r)); Ready(); if (_r.GetPresentationAttribute(Src, ref DurK, out var d) >= 0) Dur = (long)d.p / 1e7; if (_ext == ".mp3" && FrameMap.Untold(path)) { Map(); if (_map != null) Dur = _map.Dur; } }
+            catch { Dispose(); throw; }                                                                                          // 열다 만 파일을 붙잡고 있지 않게
+        }
+        void Ready()
+        {
             _r.SetStreamSelection(All, false); Com.Check(_r.SetStreamSelection(First, true));
-            Com.Check(MFCreateMediaType(out var t)); try { t.SetGUID(ref Major, ref AudioT); t.SetGUID(ref Sub, ref FloatT); Com.Check(_r.SetCurrentMediaType(First, IntPtr.Zero, t)); } finally { Com.Free(t); }
-            Format(); if (_r.GetPresentationAttribute(Src, ref DurK, out var d) >= 0) { Dur = (long)d.p / 1e7; }
+            Com.Check(MFCreateMediaType(out var t)); try { t.SetGUID(ref Major, ref AudioT); t.SetGUID(ref Sub, ref FloatT); Com.Check(_r.SetCurrentMediaType(First, IntPtr.Zero, t)); } finally { Com.Free(t); } Format();
+        }
+        // 정확한 자리 찾기 (Seekable.cs). 처음 자리를 옮길 때 한 번만 살펴봄
+        readonly string _path, _ext; bool _looked; FrameMap _map; double[] _starts; double _base, _true = -1; Spliced _in;      // _starts: 넣은 자리표의 초 (그 자리를 부를 때만 정확함) · _true: 다음에 올 첫 소리의 진짜 자리
+        void Map() { _looked = true; try { _map = FrameMap.Mp3(_path); } catch (Exception ex) { Kit.Log("자리표 만들기 실패: " + ex.Message); } }
+        void Reopen(byte[] head, long from)
+        {
+            var s = new Spliced(_path, head, from); IntPtr bs = IntPtr.Zero; IMFSourceReader r = null;
+            try { Com.Check(MFCreateMFByteStreamOnStream(s, out bs)); Com.Check(MFCreateSourceReaderFromByteStream(bs, IntPtr.Zero, out r)); } catch { s.Dispose(); throw; } finally { if (bs != IntPtr.Zero) Marshal.Release(bs); }
+            Com.Free(_r); _in?.Dispose(); _r = r; _in = s; Ready();
         }
         void Format()
         {
@@ -69,7 +82,15 @@ namespace Midias.Audio
         }
         public void Seek(double sec)
         {
-            var g = Guid.Empty; var v = new PropVariant { vt = 20, p = (IntPtr)(long)(Math.Max(0, sec) * 1e7) }; _r.SetCurrentPosition(ref g, ref v);
+            sec = Math.Max(0, sec); bool set = false;
+            try
+            {
+                if (!_looked && _ext == ".flac") { _looked = true; if (FrameMap.Flac(_path, out var h, out long from, out _starts)) { Reopen(h, from); Com.Check(_r.ReadSample(First, 0, out _, out _, out _, out var s0)); Com.Free(s0); } }      // 한 번 읽은 뒤에야 자리표를 씀
+                else if (!_looked && _ext == ".mp3") Map();
+                if (_map != null) { long k = Math.Max(0, Math.Min(_map.Off.Length - 1, (long)(sec * _map.Rate / _map.Samples) - 12)); _base = 0; Reopen(new byte[0], _map.Off[k]); _base = k * (double)_map.Samples / _map.Rate; set = true; }      // 앞 프레임에 걸친 소리가 있어 조금 앞에서부터
+            }
+            catch (Exception ex) { Kit.Log("정확한 자리 찾기를 쓰지 못함: " + ex.Message); if (_r == null) throw; }
+            if (!set) { double to = sec; _base = 0; _true = -1; if (_starts != null) { int k = Array.BinarySearch(_starts, sec); _true = to = _starts[Math.Max(0, k < 0 ? ~k - 1 : k)]; } var g = Guid.Empty; var v = new PropVariant { vt = 20, p = (IntPtr)(long)Math.Ceiling(to * 1e7) }; _r.SetCurrentPosition(ref g, ref v); }
             _q.Clear(); _qi = 0; _rs?.Reset(); Eof = false; _skipTo = sec;
         }
         double _skipTo = -1;
@@ -78,13 +99,13 @@ namespace Midias.Audio
             if (Eof) return false;
             Com.Check(_r.ReadSample(First, 0, out _, out int fl, out long ts, out var s));
             if ((fl & 0x20) != 0) Format(); if ((fl & 3) != 0) Eof = true;                                               // 형식 바뀜 · 끝(또는 오류)
-            if (s == null) return !Eof;
+            if (s == null) return !Eof; if (_true >= 0) { _base = _true - ts / 1e7; _true = -1; }      // Windows 가 적어 준 시각은 자리표의 간격만큼 틀림
             IMFMediaBuffer b = null;
             try
             {
                 Com.Check(s.ConvertToContiguousBuffer(out b)); Com.Check(b.Lock(out IntPtr p, out _, out int len));
                 int n = len / 4; if (_tmp.Length < n) _tmp = new float[n]; Marshal.Copy(p, _tmp, 0, n); b.Unlock();
-                int fr = n / Ch, i0 = 0; if (_skipTo >= 0) { i0 = (int)Math.Max(0, Math.Min(fr, (_skipTo - ts / 1e7) * Rate)); if (i0 < fr) _skipTo = -1; }   // 앞 열쇠 지점부터 온 만큼 버려 정확한 자리에서 시작
+                int fr = n / Ch, i0 = 0; if (_skipTo >= 0) { i0 = (int)Math.Max(0, Math.Min(fr, (_skipTo - _base - ts / 1e7) * Rate)); if (i0 < fr) _skipTo = -1; }   // 앞 열쇠 지점부터 온 만큼 버려 정확한 자리에서 시작
                 for (int i = i0; i < fr; i++)
                 {
                     float l, r; int o = i * Ch; if (Ch == 1) l = r = _tmp[o]; else { l = _tmp[o]; r = _tmp[o + 1]; if (Ch >= 6) { float c = _tmp[o + 2] * .707f, sl = _tmp[o + 4] * .5f, sr = _tmp[o + 5] * .5f; l = (l + c + sl) * .6f; r = (r + c + sr) * .6f; } }
@@ -102,7 +123,7 @@ namespace Midias.Audio
             if (_qi > 96000) { _q.RemoveRange(0, _qi); _qi = 0; }
             return k;
         }
-        public void Dispose() { Com.Free(_r); _r = null; }
+        public void Dispose() { Com.Free(_r); _r = null; _in?.Dispose(); _in = null; }
     }
 
     /// <summary>아무 샘플률 → 48 kHz (창 씌운 sinc)</summary>
@@ -137,20 +158,36 @@ namespace Midias.Audio
     /// <summary>파일의 제목 · 가수 · 앨범 · 그림 (Windows 가 읽어 주는 태그)</summary>
     public static class Tags
     {
-        public static Track Read(string path, out byte[] art)
+        public static Track Read(string path, out byte[] art, bool cover = true)
         {
             art = null; var t = new Track { Title = Path.GetFileNameWithoutExtension(path) };
             try
             {
                 var f = Await(Windows.Storage.StorageFile.GetFileFromPathAsync(Path.GetFullPath(path))); var m = Await(f.Properties.GetMusicPropertiesAsync());
-                if (!string.IsNullOrWhiteSpace(m.Title)) t.Title = m.Title; t.Artist = !string.IsNullOrWhiteSpace(m.Artist) ? m.Artist : m.AlbumArtist ?? ""; t.Album = m.Album ?? ""; t.Dur = m.Duration.TotalSeconds;
-                using (var th = Await(f.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.MusicView, 300)))
+                if (!string.IsNullOrWhiteSpace(m.Title)) t.Title = m.Title; t.Artist = !string.IsNullOrWhiteSpace(m.Artist) ? m.Artist : m.AlbumArtist ?? ""; t.Album = m.Album ?? ""; t.Dur = m.Duration.TotalSeconds; if (path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)) Old(path, t);
+                if (cover) using (var th = Await(f.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.MusicView, 300)))
                     if (th != null && th.Type == Windows.Storage.FileProperties.ThumbnailType.Image) using (var s = WindowsRuntimeStreamExtensions(th)) { var ms = new MemoryStream(); s.CopyTo(ms); art = ms.ToArray(); }
             }
             catch (Exception ex) { Kit.Log("태그 읽기 실패: " + ex.GetType().Name); }
             return t;
         }
+        /// <summary>글자표를 적지 않은 옛 mp3 태그: Windows 는 이 PC 의 글자표로만 읽어 일본어 · 서유럽 글자가 깨짐 → 바이트를 보고 다시 고름</summary>
+        static void Old(string path, Track t)
+        {
+            using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                var h = new byte[10]; if (f.Read(h, 0, 10) < 10 || h[0] != 'I' || h[1] != 'D' || h[2] != '3' || h[3] < 2 || h[3] > 4) return; int v = h[3], n = Math.Min(1 << 20, (h[6] & 127) << 21 | (h[7] & 127) << 14 | (h[8] & 127) << 7 | h[9] & 127); var b = new byte[n]; n = f.Read(b, 0, n); int p = 0, w = v == 2 ? 6 : 10;
+                while (p + w < n && b[p] != 0)
+                {
+                    string id = System.Text.Encoding.ASCII.GetString(b, p, v == 2 ? 3 : 4); int z = v == 2 ? b[p + 3] << 16 | b[p + 4] << 8 | b[p + 5] : v == 3 ? b[p + 4] << 24 | b[p + 5] << 16 | b[p + 6] << 8 | b[p + 7] : (b[p + 4] & 127) << 21 | (b[p + 5] & 127) << 14 | (b[p + 6] & 127) << 7 | b[p + 7] & 127; p += w; if (z <= 0 || z > n - p) return;
+                    if (z > 1 && z < 2000 && b[p] == 0) { int e = Array.IndexOf(b, (byte)0, p + 1, z - 1); var x = new byte[(e < 0 ? p + z : e) - p - 1]; Buffer.BlockCopy(b, p + 1, x, 0, x.Length); if (x.Any(c => c >= 0x80)) { string s = OldText.Decode(x).Trim(); if (s != "") { if (id == "TIT2" || id == "TT2") t.Title = s; else if (id == "TPE1" || id == "TP1") t.Artist = s; else if (id == "TALB" || id == "TAL") t.Album = s; } } }
+                    p += z;
+                }
+            }
+        }
         static Stream WindowsRuntimeStreamExtensions(Windows.Storage.Streams.IRandomAccessStream s) => System.IO.WindowsRuntimeStreamExtensions.AsStreamForRead(s.GetInputStreamAt(0));
-        internal static T Await<T>(Windows.Foundation.IAsyncOperation<T> op) => System.WindowsRuntimeSystemExtensions.AsTask(op).GetAwaiter().GetResult();
+        /// <summary>답하지 않는 앱 · 드라이브 하나 때문에 끝없이 멈춰 있지 않게</summary>
+        internal static T Await<T>(Windows.Foundation.IAsyncOperation<T> op, int ms = 15000) => Await(System.WindowsRuntimeSystemExtensions.AsTask(op), ms);
+        internal static T Await<T>(System.Threading.Tasks.Task<T> t, int ms) { if (System.Threading.Tasks.Task.WaitAny(new System.Threading.Tasks.Task[] { t }, ms) < 0) throw new TimeoutException(); return t.GetAwaiter().GetResult(); }
     }
 }

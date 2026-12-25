@@ -55,7 +55,7 @@ object Hub {
         val id = Kv.str("device.id").ifEmpty { Cr.hex(Cr.rand(8)).also { Kv.set("device.id", it) } }; Wire.appVersion = BuildConfig.VERSION_NAME
         node = Node(ctx, DevInfo(id, myName, if (tablet) "tablet" else "phone", BuildConfig.VERSION_NAME)).apply {
             changed = ::fire; message = ::onMessage; guestToken = { tid -> jam?.token?.takeIf { Wire.tokenId(it) == tid } }; pairedWith = { say(t("${it.name} 와 연결했습니다", "Connected to ${it.name}")) }
-            up = { l -> if (!l.guest) { l.send(local().json()); Night.onUp(l.id) } else jam?.let { l.send(it.info()) } }; down = ::onDown
+            up = { l -> if (!l.guest) { l.send(local().json()); Night.onUp(l.id); jam?.back(l) } else jam?.let { l.send(it.info()) } }; down = ::onDown
         }
         Local.init(ctx); Local.changed = ::poke; Local.watch(::onCall, ::onHeadphones, ::onOutput); Sleeper.restore(); Night.load(); node.start()
         node.udp?.let { u -> thread(name = "mn-udp", isDaemon = true) { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO); val b = ByteArray(4096); while (running) try { val d = DatagramPacket(b, b.size); u.receive(d); val at = Mono.now; val n = d.length; if (n < Pkt.HEAD + 16) continue; val from = d.socketAddress as InetSocketAddress; if (b[0].toInt() == Pkt.AUDIO || b[0].toInt() == Pkt.PONG) guest?.onPacket(b, n, from, at) else jam?.onPacket(b, n, from, at) } catch (_: java.net.SocketException) { if (!running) return@thread } catch (e: Exception) { Log.err("소리 받기", e) } } }
@@ -127,7 +127,7 @@ object Hub {
     suspend fun transfer(from: String, sid: String?, to: String, link: Track? = null, stage: (String) -> Unit = {}): Outcome {
         var src = devs().find { it.id == from } ?: return Outcome("offline"); if (from == to) return Outcome("same")
         src.link?.let { l -> ask(l, obj("t" to "now?"), 1500)?.optJSONObject("state")?.let { l.state = DevState.from(it); src = devs().find { d -> d.id == from } ?: src } }
-        val p = src.s.plays.find { it.sid == sid } ?: src.s.main ?: return Outcome("nothing"); val t = p.t.copy(); if (link != null) { t.yt = link.yt ?: t.yt; t.spotify = link.spotify ?: t.spotify; t.video = link.video } else TrackMap.fill(t); val on = p.playing
+        val p = (if (sid.isNullOrEmpty()) src.s.main else src.s.plays.find { it.sid == sid }) ?: return Outcome("nothing"); val t = p.t.copy(); if (link != null) { t.yt = link.yt ?: t.yt; t.spotify = link.spotify ?: t.spotify; t.video = link.video } else TrackMap.fill(t); val on = p.playing
         val r = openOn(to, t, p.now, on, p.app, stage); if (r.ok && on) run(from, p.sid, "pause"); return r
     }
     suspend fun openOn(to: String, t: Track, pos: Double, adv: Boolean, app: String, stage: (String) -> Unit = {}): Outcome {
@@ -157,7 +157,7 @@ object Hub {
             "art" -> { val h = Track.hash(m.str("h")); if (h != null && bin != null && bin.size < 2 shl 20 && Cr.hex(Cr.sha(bin), 8) == h) { ArtStore.keep(h, bin); fire() } }
             "now?" -> l.send(obj("t" to "res", "id" to id, "ok" to true, "state" to local().json()))
             "today?" -> scope.launch { l.send(if (l.peer?.mayControl == true) Today.mine(id) else obj("t" to "res", "id" to id, "ok" to false, "err" to "denied")) }
-            "queue?" -> l.send(obj("t" to "res", "id" to id, "ok" to true, "items" to JSONArray(Local.queue(m.str("sid")).take(100).map { it.json() })))
+            "queue?" -> l.send(obj("t" to "res", "id" to id, "ok" to true, "items" to JSONArray(Local.queue(m.str("sid")).let { q -> q.drop(if (q.size <= 100) 0 else maxOf(0, minOf(q.size - 100, q.indexOfFirst { it.now } - 10))).take(100) }.map { it.json() })))
             "cmd" -> if (l.peer?.mayControl != true) res(false, "denied") else scope.launch { val ok = runCatching { cmd(m.str("sid"), m.str("c") ?: "", m.opt("v").takeIf { it != JSONObject.NULL }) }.getOrDefault(false); res(ok, if (ok) null else "no") }
             "open" -> if (l.peer?.mayOpen != true) res(false, "denied") else scope.launch { val e = runCatching { Opener.open(Track.from(m.optJSONObject("tr")), m.num("pos"), m.bool("adv"), m.txt("app", 160)) { s -> l.send(obj("t" to "res", "id" to id, "stage" to s)) } }.getOrElse { Log.err("이어 듣기", it); "failed" }; res(e == null, e); if (e == null) Loud.apply() }
             "res" -> { val s = m.str("stage"); if (s != null) stages[id]?.invoke(s) else wait[id]?.complete(m) }
@@ -165,7 +165,7 @@ object Hub {
         }
     }
     private val paused = ArrayList<String>()
-    private fun pauseFor(on: Boolean) { if (on) { val l = Local.plays().filter { it.playing }.map { it.sid }; paused += l; l.forEach { Local.cmd(it, "pause", null) } } else { paused.forEach { Local.cmd(it, "play", null) }; paused.clear() } }
+    private fun pauseFor(on: Boolean) { if (on) { val l = Local.plays().filter { it.playing }.map { it.sid }; paused.clear(); paused += l; l.forEach { Local.cmd(it, "pause", null) } } else { paused.forEach { Local.cmd(it, "play", null) }; paused.clear() } }
     private fun onCall(on: Boolean) = node.allLinks.forEach { if (!it.guest) it.send(obj("t" to "ev", "e" to "call", "on" to on)) }
     /** 이 기기의 규칙이 직접 가져올 때는 알리지 않음 (상대의 '넘기기' 설정과 겹쳐 두 번 열리지 않게) */
     private fun onHeadphones() { main.postDelayed({ if (!Rules.takes(Local.outputs().firstOrNull { it.on })) node.allLinks.forEach { if (!it.guest) it.send(obj("t" to "ev", "e" to "headphones", "on" to true)) } }, 700) }
@@ -199,11 +199,14 @@ object Hub {
     @Synchronized fun stopJam() { val j = jam ?: return; jam = null; if (quietSet) { quietSet = false; if (Local.isLowest) Local.setVolume(quiet) }; scope.launch(Dispatchers.IO) { j.close(); delay(400); node.allLinks.filter { it.guest }.forEach { it.ch.close() } }; fire() }
     private fun onDown(l: Link) { if (!l.guest) History.see(l.id, l.name, null); jam?.linkDown(l); if (guest?.host === l) { leave(false); say(t("MusiConnect 연결이 끊겼습니다", "MusiConnect lost its connection")) } }
     private var fr: AudioFocusRequest? = null
-    fun hearAgain() { guest?.speaker?.focusMute = false; focus(false); focus(true); fire() }
+    /** 이어폰이 빠져 함께 듣던 소리를 멈춰 둠 (폰 스피커에서 갑자기 크게 나오지 않게). '다시 듣기' 를 누르면 이어짐 */
+    @Volatile var unplugged = false; private set
+    private val noisy = object : android.content.BroadcastReceiver() { override fun onReceive(c: Context, i: android.content.Intent) { val s = guest?.speaker ?: return; s.focusMute = true; unplugged = true; say(t("이어폰이 빠져 소리를 멈췄습니다.", "Headphones came off, so the sound is muted.")); fire() } }
+    fun hearAgain() { unplugged = false; guest?.speaker?.focusMute = false; focus(false); focus(true); fire() }
     /** 함께 듣는 동안 이 폰의 다른 음악은 멈추고, 전화가 오면 이쪽이 조용해짐 */
     private fun focus(on: Boolean) {
         val am = ctx.getSystemService(AudioManager::class.java)
-        if (on) { val r = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()).setOnAudioFocusChangeListener({ f -> guest?.speaker?.focusMute = f == AudioManager.AUDIOFOCUS_LOSS || f == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT }, main).build(); fr = r; am.requestAudioFocus(r) }
-        else { fr?.let(am::abandonAudioFocusRequest); fr = null }
+        if (on) { val r = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()).setOnAudioFocusChangeListener({ f -> guest?.speaker?.focusMute = unplugged || f == AudioManager.AUDIOFOCUS_LOSS || f == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT }, main).build(); fr = r; am.requestAudioFocus(r); runCatching { ctx.registerReceiver(noisy, android.content.IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)) }; if (BuildConfig.DEBUG && Build.VERSION.SDK_INT >= 33) runCatching { ctx.registerReceiver(noisy, android.content.IntentFilter(ctx.packageName + ".NOISY"), Context.RECEIVER_EXPORTED) } }      // 디버그판: 이어폰이 없는 에뮬레이터에서 시험
+        else { fr?.let { am.abandonAudioFocusRequest(it); runCatching { ctx.unregisterReceiver(noisy) } }; fr = null; unplugged = false }
     }
 }

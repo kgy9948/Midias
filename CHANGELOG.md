@@ -1,5 +1,43 @@
 # 변경 내역
 
+## 0.10.2 (2026-12-25)
+매일 쓰는 길을 처음부터 다시 걸어 보며 찾은 문제들을 고쳤습니다. 0.10.x · 0.9.x 기기와 그대로 함께 쓸 수 있습니다
+- **mp3 와 flac 에서 자리를 옮기면 1~4초 빗나가던 것을 고쳤습니다.** 내 음악 파일을 옮겨 듣거나 이어 들을 때 가사가 어긋나던 까닭입니다. 길이가 틀리게 보이던 mp3 도 맞게 나옵니다 (PC)
+- **테마나 언어를 바꾼 뒤에는 Midias 를 다시 켜도 창이 열리지 않던 것**을 고쳤습니다 (PC)
+- **Wi-Fi 가 잠깐 끊긴 기기가 MusiConnect 로 저절로 돌아옵니다.** 스스로 나간 기기는 다시 부르지 않습니다
+- 창을 닫아 둔 동안 다른 데서 볼륨을 바꾸면, 단축키와 `midias volume +5` 가 옛 볼륨에서 더해 갑자기 커질 수 있던 것을 고쳤습니다. '늘 듣던 볼륨' 도 옛 값으로 배우지 않습니다 (PC)
+- 내 음악 파일: 열 수 없는 폴더가 하나 섞여 있으면 전체가 '음악 파일이 없습니다' 로 나오던 것, 큰 폴더는 제목을 다 읽을 때까지 재생이 시작되지 않던 것, 곡이 많으면 앨범 그림이 사라지던 것을 고쳤습니다. 재생할 수 없는 파일은 이름을 알려 주고 건너뜁니다 (PC)
+- 섞어 듣기는 모든 곡이 한 번씩 나온 뒤에 되풀이하고, '이전 곡' 은 정말 바로 전에 들은 곡으로 갑니다. 재생 목록에서 오른쪽 클릭으로 차례를 바꿀 수 있습니다 (PC)
+- `midias play 파일` 이 듣던 곡을 계속 틀지 않고 그 파일을 재생합니다 (PC)
+- MusiConnect 화면에서 고른 파일과 방식이, 다른 기기가 연결되거나 끊길 때 처음으로 돌아가던 것을 고쳤습니다 (PC)
+- 설정 · 짝지은 기기 · 기억한 곡 파일이 깨져도 바로 전에 저장한 것으로 이어 갑니다. 저장 도중에 전원이 나가도 옛것이 남습니다 (PC)
+- 예전 방식으로 저장된 한국어 · 일본어 가사 파일과 mp3 태그의 글자가 깨지지 않습니다. 가사에 시각을 넣다가 앱을 꺼도 이어서 할 수 있습니다 (PC)
+- 응답하지 않는 음악 앱 하나 때문에 모든 재생 정보가 멈추던 것, 로그온 직후에 켜지면 음악을 끝까지 못 보던 것을 막았습니다 (PC)
+- 이름에 & 가 있는 곡과 기기가 메뉴와 화면에 그대로 보이고, 알림 영역의 곡 이름이 창을 닫아 둔 동안에도 바뀝니다 (PC)
+- **폰으로 함께 듣다가 이어폰을 빼면 폰 스피커로 이어지지 않고 소리를 멈춥니다.** '다시 듣기' 를 누르면 이어집니다 (Android)
+- 폰의 알림을 막아 두면 이어 듣기를 부탁한 쪽이 2분 동안 기다리던 것을, 바로 까닭을 알려 주게 했습니다 (Android)
+- 폰을 돌려도 열어 둔 창과 쓰던 글이 사라지지 않습니다 (Android)
+- 이어 듣기를 누르는 사이에 그 재생이 사라졌으면, 다른 곡을 대신 옮기지 않고 알려 줍니다
+
+---
+Fixes found by walking through everyday use again from the start. Works together with 0.10.x and 0.9.x devices as before
+- **Seeking in mp3 and flac files no longer lands 1–4 seconds beside the shown position**, which put lyrics out of step after a jump or a hand-over. mp3 files that showed a wrong length are right now, too (PC)
+- **Starting Midias again opens its window even after you changed the theme or language** (PC)
+- **A device that loses Wi-Fi for a moment comes back into MusiConnect by itself.** Devices that left on purpose are not called again
+- If the volume was changed elsewhere while the window was closed, the shortcuts and `midias volume +5` could start from the old volume and get loud suddenly. "Usual volume" no longer learns from old values either (PC)
+- Own music files: one folder that can't be opened no longer makes the whole choice "no music files", big folders start playing right away instead of after reading every title, and album art stays with long lists. Files that can't be played are named and skipped (PC)
+- Shuffle repeats only after every song was played once, and "previous" goes to the song you really heard before. Right-click the play list to change its order (PC)
+- `midias play <file>` plays that file instead of going on with the current song (PC)
+- The files and the way you picked on the MusiConnect page stay when another device connects or disconnects (PC)
+- If the settings, paired devices or remembered songs file is damaged, Midias goes on with the one saved before. A power cut while saving leaves the old one intact (PC)
+- Lyrics files and mp3 tags in old Korean and Japanese encodings are readable. Timing lyrics can be continued after closing the app (PC)
+- One music app that doesn't answer no longer freezes all playback info, and Midias sees your music even if it starts right after signing in (PC)
+- Songs and devices with & in their name are shown as they are, and the song in the notification area keeps updating while the window is closed (PC)
+- **When headphones come off while a phone is listening along, the sound stops instead of going on through the phone's speaker.** Tap "Listen again" to go on (Android)
+- If a phone's notifications are blocked, the device asking to continue there is told right away instead of waiting two minutes (Android)
+- Turning the phone no longer closes an open dialog or loses what you typed (Android)
+- If the playback you wanted to move is gone by then, Midias says so instead of moving a different song
+
 ## 0.10.1 (2026-12-25)
 - 창을 최대화 · 최소화했다가 돌아올 때마다 높이가 늘어 아래쪽이 화면 밖으로 밀리던 문제를 고쳤습니다 (PC)
 - 앱 안에서 업데이트하면 지금 쓰는 Midias 가 그 자리에서 바뀝니다. 모든 사용자용으로 폴더를 직접 골라 설치했을 때 사용자 폴더에 하나 더 깔리고 쓰던 것은 옛 버전으로 남던 문제를 고쳤습니다 (PC)

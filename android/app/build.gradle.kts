@@ -13,8 +13,8 @@ android {
         applicationId = "com.namulabs.midias"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.10.0"
+        versionCode = 8
+        versionName = "0.10.2"
         buildConfigField("boolean", "SELF_UPDATE", "true")
         buildConfigField("String", "UPDATE_BASE", "\"" + ((findProperty("updateBase") as String?) ?: "") + "\"")   // 업데이트 시험용 주소 (배포판은 빈칸)
     }

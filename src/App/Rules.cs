@@ -59,7 +59,7 @@ namespace Midias
         static void Mark(string from, string to, string title, string why) { Last = new Move { From = from, To = to, Title = title, Why = why, At = Mono.Now }; Hub.Tell(why, title); Hub.Touch(); }
         /// <summary>2분 동안만 되돌릴 수 있게 보여 줌</summary>
         public static Move Fresh => Last != null && Mono.Now - Last.At < 120_000_000_000L ? Last : null;
-        public static async Task<Outcome> Undo() { var m = Last; Last = null; if (m == null) return Outcome.Bad("nothing"); var r = await Hub.Transfer(m.To, null, m.From).ConfigureAwait(false); Hub.Touch(); return r; }
+        public static async Task<Outcome> Undo() { var m = Fresh; Last = null; if (m == null) return Outcome.Bad("nothing"); var r = await Hub.Transfer(m.To, null, m.From).ConfigureAwait(false); Hub.Touch(); return r; }
         internal static void Demo(Move m) => Last = m;
     }
 }

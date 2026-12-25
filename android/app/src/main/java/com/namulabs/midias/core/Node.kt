@@ -60,12 +60,14 @@ class Node(private val ctx: Context, override val me: DevInfo) : Door {
     private val cm = ctx.getSystemService(ConnectivityManager::class.java); private val wifi = ctx.applicationContext.getSystemService(WifiManager::class.java)
 
     // ── 짝지은 기기 저장 ──
+    /** 지금은 열쇠를 풀지 못한 기기 (키 저장소가 잠깐 답하지 않을 때가 있음): 버리지 않고 그대로 다시 적음 */
+    private val sealed = ArrayList<JSONObject>()
     init { load() }
     private fun load() {
         val a = runCatching { JSONArray(Kv.str("devices", "[]")) }.getOrNull() ?: return
-        for (o in a.objects(100)) { val key = Cr.unB64(Vault.open(o.txt("key", 400))) ?: run { Log.add("기기 열쇠를 읽지 못함"); null } ?: continue; peers += Peer(o.txt("id", 40), o.txt("name", 60), o.txt("kind", 12), key).also { p -> p.mayControl = o.bool("control", true); p.mayOpen = o.bool("open", true); p.offsetMs = o.num("offset"); p.groupVol = o.num("gvol", 100.0).toInt(); val l = o.optJSONArray("addrs"); for (i in 0 until (l?.length() ?: 0)) p.addrs += l!!.getString(i) } }
+        for (o in a.objects(100)) { val key = Cr.unB64(Vault.open(o.txt("key", 400))) ?: run { Log.add("기기 열쇠를 읽지 못함"); sealed += o; null } ?: continue; peers += Peer(o.txt("id", 40), o.txt("name", 60), o.txt("kind", 12), key).also { p -> p.mayControl = o.bool("control", true); p.mayOpen = o.bool("open", true); p.offsetMs = o.num("offset"); p.groupVol = o.num("gvol", 100.0).toInt(); val l = o.optJSONArray("addrs"); for (i in 0 until (l?.length() ?: 0)) p.addrs += l!!.getString(i) } }
     }
-    fun save() { val a = synchronized(lock) { JSONArray(peers.map { p -> obj("id" to p.id, "name" to p.name, "kind" to p.kind, "key" to Vault.seal(Cr.b64(p.key)), "addrs" to JSONArray(p.addrs), "control" to p.mayControl, "open" to p.mayOpen, "offset" to p.offsetMs, "gvol" to p.groupVol) }) }; Kv.set("devices", a.toString()) }
+    fun save() { val a = synchronized(lock) { JSONArray(peers.map { p -> obj("id" to p.id, "name" to p.name, "kind" to p.kind, "key" to Vault.seal(Cr.b64(p.key)), "addrs" to JSONArray(p.addrs), "control" to p.mayControl, "open" to p.mayOpen, "offset" to p.offsetMs, "gvol" to p.groupVol) } + sealed.filter { o -> peers.none { it.id == o.txt("id", 40) } }) }; Kv.set("devices", a.toString()) }
     val allPeers get() = synchronized(lock) { peers.toList() }
     fun find(id: String) = synchronized(lock) { peers.find { it.id == id } }
     val allLinks get() = synchronized(lock) { links.values.toList() }
@@ -198,7 +200,7 @@ class Node(private val ctx: Context, override val me: DevInfo) : Door {
                     "ping" -> { l.send(obj("t" to "pong", "x" to m.num("x"))); continue }
                     "pong" -> { l.rtt = (Mono.now - m.num("x")) / 1e6; continue }
                     "forget" -> if (l.peer != null) { synchronized(lock) { peers.removeAll { it.id == l.id } }; save(); why = "forget"; break }
-                    "hi" -> l.peer?.let { p -> val a = m.optJSONArray("addrs"); synchronized(lock) { for (i in 0 until minOf(6, a?.length() ?: 0)) (a!!.opt(i) as? String)?.let { x -> if (split(x).first.matches(Regex("[0-9.]{7,15}")) && x !in p.addrs) p.addrs += x }; while (p.addrs.size > 10) p.addrs.removeAt(10) }; save() }
+                    "hi" -> l.peer?.let { p -> val a = m.optJSONArray("addrs"); synchronized(lock) { var at = minOf(1, p.addrs.size); for (i in 0 until minOf(6, a?.length() ?: 0)) (a!!.opt(i) as? String)?.let { x -> if (split(x).first.matches(Regex("[0-9.]{7,15}")) && x !in p.addrs) p.addrs.add(at++, x) }; while (p.addrs.size > 10) p.addrs.removeAt(10) }; save() }
                     else -> { }
                 }
                 runCatching { message(l, m, bin) }.onFailure { Log.err("메시지 처리 (${m.str("t")})", it) }

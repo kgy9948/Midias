@@ -17,13 +17,13 @@ namespace Midias
     public static class TrackMap
     {
         static Dictionary<string, object> _d; static readonly object L = new object(); static string PathOf => Path.Combine(Kit.DataDir, "tracks.json");
-        static Dictionary<string, object> D { get { if (_d == null) try { _d = File.Exists(PathOf) ? MiniJson.Obj(MiniJson.Parse(File.ReadAllText(PathOf, Encoding.UTF8))) : null; } catch { } return _d ?? (_d = new Dictionary<string, object>()); } }
+        static Dictionary<string, object> D => _d ?? (_d = Store.Map(PathOf));
         public static bool Fill(Track t) { if (t.Yt != null || t.Spotify != null || t.Key.Length < 3) return t.Yt != null || t.Spotify != null; lock (L) { if (!(D.TryGetValue(t.Key, out var v) && v is string s)) return false; t.Yt = Links.YtId(s); t.Spotify = Links.SpotifyUri(s); return t.Yt != null || t.Spotify != null; } }
-        public static void Learn(Track t, string id) { if (t.Key.Length < 3) return; lock (L) { if (id == null) D.Remove(t.Key); else { if (D.Count > 5000) D.Clear(); D[t.Key] = id; } Write(); } }
+        public static void Learn(Track t, string id) { if (t.Key.Length < 3) return; lock (L) { if (id == null) D.Remove(t.Key); else { Store.Trim(D, 5000); D[t.Key] = id; } Write(); } }
         /// <summary>주소까지 아는 곡을 보면 저절로 기억 (다음에 주소를 안 알려 주는 앱에서 듣던 같은 곡을 바로 이어 주려고)</summary>
         public static void See(Track t) { string id = t.Yt ?? t.Spotify; if (id == null || t.Key.Length < 3) return; lock (L) if (D.ContainsKey(t.Key)) return; Learn(t, id); }
         public static int Count { get { lock (L) return D.Count; } } public static void Clear() { lock (L) { D.Clear(); Write(); } }
-        static void Write() { try { File.WriteAllText(PathOf, MiniJson.Write(D), new UTF8Encoding(false)); } catch (Exception ex) { Kit.Log("곡 기억 저장 실패: " + ex.Message); } }
+        static void Write() { try { Store.Write(PathOf, MiniJson.Write(D)); } catch (Exception ex) { Kit.Log("곡 기억 저장 실패: " + ex.Message); } }
     }
 
     /// <summary>어떤 기기에서 무엇을 들었는지 (이 PC 에만 저장, 끄고 지울 수 있음)</summary>
@@ -45,7 +45,7 @@ namespace Midias
         {
             lock (L)
             {
-                long t = Mono.True; Now.TryGetValue(dev, out var c); if (c != null && c.Playing) { double s = (t - c.Last) / 1e9; c.Heard += Math.Min(3600, s); c.Pos += Math.Min(3600, s) * c.Rate; } if (c != null) { c.Last = t; }
+                long t = Mono.True; Now.TryGetValue(dev, out var c); if (c != null && c.Playing) { double s = Math.Min(dev == "me" && !Mono.Test ? 60 : 3600, (t - c.Last) / 1e9); c.Heard += s; c.Pos += s * c.Rate; }      // 이 PC 의 것은 15초마다 오므로, 그보다 훨씬 길면 PC 가 잠들어 있던 시간 if (c != null) { c.Last = t; }
                 string k = p == null ? null : p.T.Key + "@" + p.App; if (c != null && c.Key != k) { Close(dev, c); Now.Remove(dev); c = null; }
                 if (p == null || !On) return; if (c == null) { if (!p.Playing) return; Now[dev] = c = new Cur { Key = k, T = p.T, App = p.AppName, Pkg = p.App, DevName = devName, Start = DateTime.Now, Last = t }; }
                 c.Playing = p.Playing; c.Pos = p.Now; c.Rate = p.Hold ? 0 : p.Rate; if (p.T.Dur > 0 || p.T.Yt != null || p.T.Spotify != null) c.T = p.T;
@@ -54,13 +54,15 @@ namespace Midias
         static void Close(string dev, Cur c)
         {
             double need = c.T.Dur > 0 ? Math.Min(30, c.T.Dur / 2) : 30; if (c.Heard < need || !On) return; var r = Make(dev, c);
-            Rows.Add(r); try { File.AppendAllText(PathOf, Js(r) + "\n", new UTF8Encoding(false)); } catch (Exception ex) { Kit.Log("기록 저장 실패: " + ex.Message); } ThreadPool.QueueUserWorkItem(_ => Changed?.Invoke());
+            Rows.Add(r); try { File.AppendAllText(PathOf, (Torn() ? "\n" : "") + Js(r) + "\n", new UTF8Encoding(false)); } catch (Exception ex) { Kit.Log("기록 저장 실패: " + ex.Message); } ThreadPool.QueueUserWorkItem(_ => Changed?.Invoke());
         }
+        /// <summary>적다가 꺼져 마지막 줄이 끊겨 있는지 (이어 붙이면 두 줄 다 못 읽게 됨)</summary>
+        static bool Torn() { try { using (var f = new FileStream(PathOf, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) { if (f.Length == 0) return false; f.Seek(-1, SeekOrigin.End); return f.ReadByte() != 10; } } catch { return false; } }
         static Row Make(string dev, Cur c) => new Row { At = c.Start, Dev = dev, DevName = c.DevName, App = c.App, Pkg = c.Pkg, Title = c.T.Title, Artist = c.T.Artist, Album = c.T.Album, Dur = c.T.Dur, Heard = Math.Round(c.Heard), Pos = Math.Round(c.T.Dur > 0 ? Math.Min(c.T.Dur, c.Pos) : c.Pos), Link = c.T.Yt ?? c.T.Spotify ?? c.T.Url, Video = c.T.Video };
         /// <summary>아직 끝나지 않은, 지금 듣는 곡들</summary>
         public static List<Row> Open() { lock (L) return Now.Where(kv => kv.Value.Playing).Select(kv => { var c = kv.Value; double s = Math.Min(3600, (Mono.True - c.Last) / 1e9); var r = Make(kv.Key, c); r.Heard = Math.Round(c.Heard + s); r.Pos = Math.Round(c.T.Dur > 0 ? Math.Min(c.T.Dur, c.Pos + s * c.Rate) : c.Pos + s * c.Rate); r.Live = true; return r; }).ToList(); }
         static string Js(Row r) { var j = MiniJson.O("at", r.At.ToString("s"), "dev", r.Dev, "name", r.DevName, "app", r.App, "title", r.Title, "artist", r.Artist, "album", r.Album, "dur", Math.Round(r.Dur), "heard", r.Heard, "pos", r.Pos, "pkg", r.Pkg); if (r.Link != null) j["link"] = r.Link; if (r.Video) j["video"] = true; return MiniJson.Write(j); }
-        public static void Flush() { lock (L) { foreach (var kv in Now.ToList()) { if (kv.Value.Playing) kv.Value.Heard += (Mono.True - kv.Value.Last) / 1e9; Close(kv.Key, kv.Value); } Now.Clear(); } }
+        public static void Flush() { lock (L) { foreach (var kv in Now.ToList()) { if (kv.Value.Playing) { double s = Math.Min(60, (Mono.True - kv.Value.Last) / 1e9); kv.Value.Heard += s; kv.Value.Pos += s * kv.Value.Rate; } Close(kv.Key, kv.Value); } Now.Clear(); } }
         static List<Row> Rows
         {
             get

@@ -57,6 +57,10 @@ namespace Midias
         // ── 가사 자리 맞추기 ── 줄을 골라 '지금 들린다' 고 알려 주거나, 시각이 없는 가사에 들리는 때마다 눌러 시각을 넣음
         const double Slow = 0.2;                                    // 듣고 누르기까지 걸리는 시간
         sealed class TapDraft { public string Key; public List<string> Lines; public List<double> At = new List<double>(); }
+        // 넣던 시각은 누를 때마다 적어 둠 (도중에 앱이나 PC 가 꺼져도 이어서 할 수 있게)
+        static string DraftPath => Path.Combine(Lyrics.Dir, "_draft.json");
+        static void Keep() { try { if (_draft == null || _draft.At.Count == 0) File.Delete(DraftPath); else Store.Write(DraftPath, MiniJson.Write(MiniJson.O("key", _draft.Key, "lines", _draft.Lines.Cast<object>().ToList(), "at", _draft.At.Cast<object>().ToList()))); } catch (Exception ex) { Kit.Log("넣던 시각을 적어 두지 못함: " + ex.Message); } }
+        static TapDraft Kept(string key) { if (_draft != null) return _draft.Key == key ? _draft : null; var j = File.Exists(DraftPath) ? Store.Read(DraftPath) : null; if (MiniJson.Str(j, "key") != key) return null; var l = (MiniJson.Arr(MiniJson.Get(j, "lines")) ?? new List<object>()).OfType<string>().ToList(); var at = (MiniJson.Arr(MiniJson.Get(j, "at")) ?? new List<object>()).OfType<double>().ToList(); return at.Count < l.Count ? new TapDraft { Key = key, Lines = l, At = at } : null; }
         TapDraft _tap; static TapDraft _draft;
         readonly TButton _tapGo = new TButton("가사에 시각 넣기", BtnKind.Normal, "\uE916") { Visible = false }, _tapBack = new TButton("한 줄 뒤로") { Visible = false }, _tapEnd = new TButton("그만", BtnKind.Ghost) { Visible = false };
         /// <summary>듣는 장치의 지연만 뺀 위치 (이 곡의 보정은 빼지 않음)</summary>
@@ -71,18 +75,18 @@ namespace Midias
         }
         void TapStart()
         {
-            var p = P(out var d); if (p == null || _l == null) return; if (_draft?.Key == p.T.Key) _tap = _draft; else _draft = _tap = new TapDraft { Key = p.T.Key, Lines = _l.Lines.Select(x => x.Value.Trim()).Where(x => x != "").ToList() };
+            var p = P(out var d); if (p == null || _l == null) return; var ls = _l.Lines.Select(x => x.Value.Trim()).Where(x => x != "").ToList(); if (ls.Count == 0) return; var kept = Kept(p.T.Key); _draft = _tap = kept != null && kept.Lines.SequenceEqual(ls) ? kept : new TapDraft { Key = p.T.Key, Lines = ls };
             if (_tap.At.Count == 0) { if (p.Can.Contains("seek")) MainForm.Do(d, p.Sid, "seek", 0.0); if (!p.Playing) MainForm.Do(d, p.Sid, "play"); } _barKey = null; TapBar(); _c.Invalidate(); _c.Focus();
         }
         void Tap()
         {
             var p = P(out var d); if (p == null || _tap == null || p.T.Key != _tap.Key) return; double at = Math.Max(0, Heard(d, p) - Slow * p.Rate); if (_tap.At.Count > 0 && at < _tap.At[_tap.At.Count - 1]) at = _tap.At[_tap.At.Count - 1]; _tap.At.Add(Math.Round(at, 2));
             if (_tap.At.Count >= _tap.Lines.Count) { try { _l = Lyrics.SaveMine(p.T, _tap.Lines, _tap.At); LyricSync.SetSong(p.T, null); } catch (Exception ex) { Kit.Log("가사 시각 저장 실패: " + ex.Message); Dialogs.Error(this, "가사 폴더에 저장하지 못했습니다."); _tap.At.RemoveAt(_tap.At.Count - 1); return; } _tap = _draft = null; _at = -2; _barKey = null; TapBar(); Sync(); }
-            _c.Invalidate();
+            Keep(); _c.Invalidate();
         }
         /// <summary>마지막 줄을 지우고 조금 앞에서 다시 들려줌</summary>
-        void TapBack() { if (_tap == null || _tap.At.Count == 0) return; double t = _tap.At[_tap.At.Count - 1]; _tap.At.RemoveAt(_tap.At.Count - 1); var p = P(out var d); if (p != null && p.Can.Contains("seek")) MainForm.Do(d, p.Sid, "seek", Math.Max(0, t - 3)); _c.Invalidate(); _c.Focus(); }
-        void TapEnd() { _tap = null; _barKey = null; TapBar(); _c.Invalidate(); Sync(); }      // 넣던 시각은 앱을 끄기 전까지 남아 이어서 할 수 있음
+        void TapBack() { if (_tap == null || _tap.At.Count == 0) return; double t = _tap.At[_tap.At.Count - 1]; _tap.At.RemoveAt(_tap.At.Count - 1); Keep(); var p = P(out var d); if (p != null && p.Can.Contains("seek")) MainForm.Do(d, p.Sid, "seek", Math.Max(0, t - 3)); _c.Invalidate(); _c.Focus(); }
+        void TapEnd() { _tap = null; _barKey = null; TapBar(); _c.Invalidate(); Sync(); }      // 넣던 시각은 남아 이어서 할 수 있음
         void TapBar()
         {
             bool tap = _tap != null, plain = !tap && _l != null && !_l.Synced; _tapGo.Visible = plain; _tapBack.Visible = _tapEnd.Visible = tap; int x = T.Dpi(12); foreach (var b in new Control[] { _tapGo, _tapBack, _tapEnd }) if (b.Visible) { b.Location = new Point(x, (_bar.Height - b.Height) / 2); x = b.Right + T.Dpi(8); }
@@ -102,7 +106,7 @@ namespace Midias
         }
         void Menu()
         {
-            var p = P(out var d); if (p == null) return; var e = LyricView.Ear(d); string on = e.S.Out?.Name ?? e.Name; var m = new ContextMenuStrip(); bool synced = _l?.Synced == true;
+            var p = P(out var d); if (p == null) return; var e = LyricView.Ear(d); string on = e.S.Out?.Name ?? e.Name; var m = new ContextMenuStrip(); on = on.Replace("&", "&&"); bool synced = _l?.Synced == true;
             ToolStripMenuItem I(string text, Action a, bool en = true, bool ck = false) { var i = new ToolStripMenuItem(text) { Enabled = en, Checked = ck }; if (a != null) i.Click += (s, x) => a(); return i; }
             m.Items.Add(I(I18n.T("이 곡에만 맞추기"), () => { ForOut = false; Sync(); }, synced, !ForOut)); m.Items.Add(I(I18n.F("‘{0}’ 로 들을 때 모든 곡 맞추기", on), () => { ForOut = true; Sync(); }, synced, ForOut)); m.Items.Add(new ToolStripSeparator());
             m.Items.Add(I(I18n.T("맞춘 값 지우기"), () => { LyricSync.SetSong(p.T, null); LyricSync.SetOut(e.Id, e.S.Out, null); _at = -2; Sync(); }, synced)); m.Items.Add(new ToolStripSeparator());

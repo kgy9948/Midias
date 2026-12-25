@@ -27,6 +27,8 @@ namespace Midias.Tests
             tell(); Thread.Sleep(sec * 1000); Console.WriteLine(string.Join(",", log)); return 0;
         }
         static double Level(List<float> x) { double s = 0, c = 0; int n = x.Count / 48 * 48; for (int i = 0; i < n; i++) { s += x[i] * Math.Sin(2 * Math.PI * Hz * i / 48000); c += x[i] * Math.Cos(2 * Math.PI * Hz * i / 48000); } return n == 0 ? 0 : 2 * Math.Sqrt(s * s + c * c) / n; }
+        /// <summary>읽기만: 미디어 세션 · 출력 장치 · 볼륨 (아무것도 바꾸거나 틀지 않고, 곡 제목은 적지 않음)</summary>
+        public static int Read() { using (var m = new Smtc(new ArtStore())) { Thread.Sleep(3500); var l = m.Plays(); Console.WriteLine("sessions " + l.Count + ", with a length " + l.Count(p => p.T.Dur > 0) + ", error " + (m.Error ?? "none")); Console.WriteLine("outputs " + Devices.Outputs().Count + ", volume readable " + (Devices.Volume >= 0)); return m.Error == null && Devices.Volume >= 0 ? 0 : 1; } }
         public static int Run()
         {
             int bad = 0; void Is(bool ok, string w) { Console.WriteLine((ok ? "  ok   " : "  FAIL ") + w); if (!ok) bad++; }

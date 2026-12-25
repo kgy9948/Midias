@@ -12,12 +12,12 @@ namespace Midias
     public static class Loud
     {
         static Dictionary<string, object> _d; static readonly object L = new object(); static string PathOf => Path.Combine(Kit.DataDir, "volumes.json");
-        static Dictionary<string, object> D { get { if (_d == null) try { _d = File.Exists(PathOf) ? MiniJson.Obj(MiniJson.Parse(File.ReadAllText(PathOf, Encoding.UTF8))) : null; } catch { } return _d ?? (_d = new Dictionary<string, object>()); } }
-        static void Write() { try { File.WriteAllText(PathOf, MiniJson.Write(D), new UTF8Encoding(false)); } catch (Exception ex) { Kit.Log("소리 기억 저장 실패: " + ex.Message); } }
+        static Dictionary<string, object> D => _d ?? (_d = Store.Map(PathOf));
+        static void Write() { try { Store.Write(PathOf, MiniJson.Write(D)); } catch (Exception ex) { Kit.Log("소리 기억 저장 실패: " + ex.Message); } }
         public static bool On => Kit.GetBool("vol.memory", true); public static bool IsNight(DateTime t) => t.Hour >= 22 || t.Hour < 7;
         static string Key(OutDev o, bool night) => (night ? "night|" : "day|") + o.Kind + "|" + o.Name;
         public static int? Get(OutDev o, bool night) { if (o == null) return null; lock (L) return D.TryGetValue(Key(o, night), out var v) && v != null ? (int)Math.Max(1, Math.Min(100, MiniJson.Num(v, 0, "v"))) : (int?)null; }
-        public static void Put(OutDev o, bool night, int vol) { if (o == null || vol < 1) return; lock (L) { if (Get(o, night) == vol) return; if (D.Count > 200) D.Clear(); D[Key(o, night)] = MiniJson.O("v", (double)vol, "name", o.Name, "kind", o.Kind, "night", night); Write(); } }
+        public static void Put(OutDev o, bool night, int vol) { if (o == null || vol < 1) return; lock (L) { if (Get(o, night) == vol) return; Store.Trim(D, 200); D[Key(o, night)] = MiniJson.O("v", (double)vol, "name", o.Name, "kind", o.Kind, "night", night); Write(); } }
         public static void Clear() { lock (L) { D.Clear(); Write(); } }
         public sealed class Item { public string Name, Kind; public int? Day, Night; }
         public static List<Item> All() { lock (L) return D.Values.GroupBy(v => MiniJson.Str(v, "kind") + "|" + MiniJson.Str(v, "name")).Select(g => { int? V(bool n) => g.Where(x => MiniJson.Bool(x, false, "night") == n).Select(x => (int?)MiniJson.Num(x, 0, "v")).FirstOrDefault(); return new Item { Name = MiniJson.Str(g.First(), "name"), Kind = MiniJson.Str(g.First(), "kind"), Day = V(false), Night = V(true) }; }).OrderBy(x => x.Name).ToList(); }

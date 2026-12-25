@@ -20,7 +20,7 @@ namespace Midias.Sync
         public string Id, Name, Kind; public bool Guest, Me; public string State = "wait";   // wait · on · no · gone
         public int Vol = 100; public bool Mute; public double OffsetMs; public double Err, Rtt = -1, Buf, Lat; public long Lost, Jumps; public bool Playing; public string Note; public long At;
         public string Out; public double? Left; internal double? LastE; internal double Moved; internal int Mk = -1; public bool CanDj;       // 소리 내는 장치 "종류|이름" · 마지막으로 잰 남은 차이(ms) · 보정을 옮기고 있는 동안(이때 잰 값은 버림) · 표시 소리 번호
-        internal Link Link; internal Receiver Rx;
+        internal Link Link; internal Receiver Rx; internal bool Fell;      // Fell: 스스로 나간 것이 아니라 연결이 끊겨 빠짐
         public J ToJson() => MiniJson.O("id", Id, "name", Name, "kind", Kind, "guest", Guest, "state", State, "vol", Vol, "mute", Mute, "offset", Math.Round(OffsetMs, 1), "err", Math.Round(Err, 2), "rtt", Math.Round(Rtt, 1), "buf", Math.Round(Buf), "lost", Lost, "lat", Math.Round(Lat, 1), "playing", Playing, "note", Note, "left", Left == null ? (object)null : Math.Round(Left.Value, 2));
         public static Member From(object j) => new Member { Id = Track.S(j, "id", 60), Name = Track.S(j, "name", 60), Kind = Track.S(j, "kind", 12), Guest = MiniJson.Bool(j, false, "guest"), State = Track.S(j, "state", 8), Vol = (int)MiniJson.Num(j, 100, "vol"), Mute = MiniJson.Bool(j, false, "mute"), OffsetMs = MiniJson.Num(j, 0, "offset"), Err = MiniJson.Num(j, 0, "err"), Rtt = MiniJson.Num(j, -1, "rtt"), Buf = MiniJson.Num(j, 0, "buf"), Lost = (long)MiniJson.Num(j, 0, "lost"), Lat = MiniJson.Num(j, 0, "lat"), Playing = MiniJson.Bool(j, false, "playing"), Note = MiniJson.Str(j, "note"), Left = MiniJson.Get(j, "left") == null ? (double?)null : MiniJson.Num(j, 0, "left") };
     }
@@ -128,7 +128,7 @@ namespace Midias.Sync
                 var m = _m.FirstOrDefault(x => x.Id == l.Id);
                 if (m != null && m.State != "gone" && m.State != "no") return null;
                 if (_m.Count(x => !x.Me && x.State != "gone" && x.State != "no") >= MaxMembers) return "full";
-                if (m == null) _m.Add(m = new Member { Id = l.Id, Name = l.Name, Kind = l.Kind, Guest = l.Guest, OffsetMs = l.Peer?.OffsetMs ?? 0, Vol = l.Peer?.GroupVol ?? 100 }); m.Link = l; m.State = "wait"; m.Note = null;
+                if (m == null) _m.Add(m = new Member { Id = l.Id, Name = l.Name, Kind = l.Kind, Guest = l.Guest, OffsetMs = l.Peer?.OffsetMs ?? 0, Vol = l.Peer?.GroupVol ?? 100 }); m.Link = l; m.State = "wait"; m.Note = null; m.Fell = false;
             }
             if (tell) l.Send(MiniJson.O("t", "mc.invite", "sid", Sid, "name", Name, "mode", Mode, "ask", ask)); Changed?.Invoke(); return null;
         }
@@ -147,7 +147,9 @@ namespace Midias.Sync
                 var m = new Member { Id = id, Name = name, Kind = "web", Guest = true, State = "on", At = Mono.True }; m.Rx = _sh.Add(id, name); m.Rx.Web = push; _m.Add(m); Changed?.Invoke(); return m;
             }
         }
-        public void OnLinkDown(Link l) { var m = Get(l.Id); if (m != null && m.Link == l) Drop(m.Id, "gone"); }
+        public void OnLinkDown(Link l) { var m = Get(l.Id); if (m == null || m.Link != l) return; bool was = m.State == "on" || m.State == "wait"; Drop(m.Id, "gone"); m.Fell = was && !m.Guest; }
+        /// <summary>Wi-Fi 가 잠깐 끊겼던 기기가 돌아오면 다시 부름 (스스로 나간 기기는 부르지 않음)</summary>
+        public void Back(Link l) { var m = Get(l.Id); if (m == null) return; if ((m.State == "on" || m.State == "wait") && m.Link != null && m.Link != l) Drop(m.Id, "gone"); else if (!m.Fell || m.State != "gone") return; m.Fell = false; Invite(l, false); }      // 끊긴 줄 알기 전에 새 연결이 먼저 오기도 함 (그대로 두면 죽은 연결에 대고 말함)
 
         public bool OnMessage(Link l, J j)
         {
@@ -168,7 +170,7 @@ namespace Midias.Sync
             switch (t)
             {
                 case "mc.no": Drop(m.Id, "no"); m.Note = Track.S(j, "why", 40); break;
-                case "mc.leave": Drop(m.Id, "gone"); break; case "mc.ctl": Ctl(m, j); break;
+                case "mc.leave": Drop(m.Id, "gone"); m.Fell = false; break; case "mc.ctl": Ctl(m, j); break;
                 case "mc.stat": m.At = Mono.True; m.Err = MiniJson.Num(j, 0, "err"); m.Rtt = MiniJson.Num(j, -1, "rtt"); m.Buf = MiniJson.Num(j, 0, "buf"); m.Lost = (long)MiniJson.Num(j, 0, "lost"); m.Jumps = (long)MiniJson.Num(j, 0, "jumps"); m.Lat = MiniJson.Num(j, 0, "lat"); m.Playing = MiniJson.Bool(j, false, "playing"); m.Note = MiniJson.Str(j, "note"); OutNow(m, Track.S(j, "out", 160)); break;
                 case "mc.suggest": AddSuggestion(m.Name, Track.S(j, "text", 200), Links.Web(MiniJson.Str(j, "link"))); break;
                 case "mc.vol": SetMember(m.Id, vol: (int)MiniJson.Num(j, m.Vol, "vol")); break;      // 그 기기에서 직접 바꾼 볼륨
@@ -224,7 +226,7 @@ namespace Midias.Sync
         public J Info()
         {
             var p = NowPlay(); var j = MiniJson.O("t", "mc.info", "sid", Sid, "name", Name, "mode", Mode, "suggest", Suggest, "buf", BufMs, "master", Master, "members", Members.Where(m => m.State == "on" || m.State == "wait").Select(m => (object)m.ToJson()).ToList());
-            if (p != null) j["now"] = p.ToJson(); if (Files != null) { var cur = Files.Heard(PlayIndex, out _, out _); j["queue"] = Files.Items.Take(100).Select(x => (object)new QueueItem { Id = x.Id, Title = x.T.Title, Artist = x.T.Artist, Now = x == cur }.ToJson()).ToList(); }
+            if (p != null) j["now"] = p.ToJson(); if (Files != null) { var cur = Files.Heard(PlayIndex, out _, out _); j["queue"] = Hub.Near(Files.Items.Select(x => new QueueItem { Id = x.Id, Title = x.T.Title, Artist = x.T.Artist, Now = x == cur }).ToList()).Select(x => (object)x.ToJson()).ToList(); }
             if (Dj != null) j["dj"] = Dj; lock (_lock) j["asks"] = Suggestions.Select(s => (object)s.ToJson()).ToList(); return j;
         }
         public void SendInfo() { var j = Info(); foreach (var m in Members) if (m.State == "on") m.Link?.Send(j); Tap?.Invoke(j, null); }

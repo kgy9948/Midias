@@ -50,7 +50,7 @@ class MusiService : Service() {
         when (i?.action) {
             "capture" -> { show(true); val data = if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra("data", Intent::class.java) else @Suppress("DEPRECATION") i.getParcelableExtra("data"); val mp = data?.let { runCatching { getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK, it) }.onFailure { e -> Log.err("소리 받기 허락", e) }.getOrNull() }
                 if (mp != null) { mp.registerCallback(object : MediaProjection.Callback() { override fun onStop() { if (Hub.jam?.mode == "share") Hub.stopJam() } }, Handler(Looper.getMainLooper())); Hub.startJam(mp, i.getStringArrayExtra("devs")?.toList() ?: emptyList()) } else Hub.say(Hub.why("failed")) }
-            "leave" -> { Hub.leave(); Hub.stopJam() }
+            "leave" -> { Hub.leave(); Hub.stopJam() }; "again" -> Hub.hearAgain()
             "prev", "next", "play", "pause" -> go(i.action!!)
             else -> show()
         }
@@ -68,7 +68,7 @@ class MusiService : Service() {
         var key: String
         if (g != null || sharing || j != null) {
             val p = if (g != null) g.info?.optJSONObject("now")?.let { com.namulabs.midias.core.Play.from(it) } else j?.nowPlay(); ms.isActive = false; dev = null
-            b.setContentTitle(if (g != null) t("${g.name} 와 함께 듣는 중", "Listening together with ${g.name}") else t("MusiConnect 진행 중", "MusiConnect is on")).setContentText(p?.t?.let { it.title + if (it.artist != "") " · " + it.artist else "" } ?: "").addAction(act("leave", R.drawable.ic_stop, if (g != null) t("나가기", "Leave") else t("끝내기", "End"))); key = "c" + g?.sid + j?.sid + p?.t?.key
+            b.setContentTitle(if (g != null) t("${g.name} 와 함께 듣는 중", "Listening together with ${g.name}") else t("MusiConnect 진행 중", "MusiConnect is on")).setContentText(p?.t?.let { it.title + if (it.artist != "") " · " + it.artist else "" } ?: "").addAction(act("leave", R.drawable.ic_stop, if (g != null) t("나가기", "Leave") else t("끝내기", "End"))); val hush = g?.speaker?.focusMute == true; if (hush) b.setContentText(if (Hub.unplugged) t("이어폰이 빠져 소리를 멈췄습니다", "Muted: headphones came off") else t("다른 소리가 나와 조용히 해 두었습니다", "Muted: something else is playing")).addAction(act("again", R.drawable.ic_play, t("다시 듣기", "Listen again"))); key = "c$hush" + g?.sid + j?.sid + p?.t?.key
         } else if (r != null) {
             val (d, p) = r; val art = Hub.artOf(d.id, p.t.art); session(d, p, art); val on = p.playing
             b.setContentTitle(p.t.title).setContentText(p.t.artist).setSubText(d.name).setLargeIcon(art?.let { Icon.createWithData(it, 0, it.size) }).addAction(act("prev", R.drawable.ic_prev, t("이전 곡", "Previous"))).addAction(act(if (on) "pause" else "play", if (on) R.drawable.ic_pause else R.drawable.ic_play, if (on) t("일시 정지", "Pause") else t("재생", "Play"))).addAction(act("next", R.drawable.ic_next, t("다음 곡", "Next"))).setStyle(Notification.MediaStyle().setMediaSession(ms.sessionToken).setShowActionsInCompactView(0, 1, 2)); key = "r" + d.id + p.sid + p.t.key + on + (art != null) + d.name

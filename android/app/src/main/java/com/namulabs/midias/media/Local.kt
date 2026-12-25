@@ -44,7 +44,7 @@ object Local {
     private lateinit var ctx: Context; private lateinit var am: AudioManager; private lateinit var sm: MediaSessionManager; private val main = Handler(Looper.getMainLooper()); private val work = Executors.newSingleThreadExecutor { Thread(it, "mn-media").apply { isDaemon = true } }
     var changed: () -> Unit = {}
     private class S(val c: MediaController, val sid: String, val cb: MediaController.Callback) { var art: String? = null; var artKey = ""; var key = ""; var since = 0L; var base = 0.0; var oldBase = 0.0 }
-    private val list = ArrayList<S>(); @Volatile private var plays: List<Play> = emptyList(); private var attached = false
+    @Volatile private var list: List<S> = emptyList(); @Volatile private var plays: List<Play> = emptyList(); private var attached = false
     private val me get() = ComponentName(ctx, Watcher::class.java)
     fun init(c: Context) { ctx = c.applicationContext; am = ctx.getSystemService(AudioManager::class.java); sm = ctx.getSystemService(MediaSessionManager::class.java); if (allowed) main.post { attach() } }
     val allowed get() = ctx.packageName in NotificationManagerCompat.getEnabledListenerPackages(ctx)
@@ -52,14 +52,14 @@ object Local {
     fun attach() { main.post { try { if (!attached) { sm.addOnActiveSessionsChangedListener(onList, me, main); attached = true }; relist(sm.getActiveSessions(me)) } catch (_: SecurityException) { attached = false } } }
     fun detach() { main.post { runCatching { sm.removeOnActiveSessionsChangedListener(onList) }; attached = false; relist(emptyList()) } }
     private fun relist(l: List<MediaController>) {
-        val old = list.toList(); list.clear(); val used = HashMap<String, Int>()
+        val old = list; val list = ArrayList<S>(); val used = HashMap<String, Int>()
         for (c in l) { if (c.packageName == ctx.packageName) continue; val n = used.merge(c.packageName, 1, Int::plus)!! - 1; val sid = c.packageName + if (n > 0) "#$n" else ""
             val same = old.find { it.c.sessionToken == c.sessionToken }; if (same != null && same.sid == sid) { list += same; continue }
             val cb = object : MediaController.Callback() { override fun onPlaybackStateChanged(s: PlaybackState?) = soon(); override fun onMetadataChanged(m: MediaMetadata?) = soon(); override fun onQueueChanged(q: MutableList<android.media.session.MediaSession.QueueItem>?) = soon(); override fun onSessionDestroyed() = attach() }
             c.registerCallback(cb, main); list += S(c, sid, cb) }
-        old.filter { o -> list.none { it === o } }.forEach { runCatching { it.c.unregisterCallback(it.cb) } }; soon()
+        this.list = list; old.filter { o -> list.none { it === o } }.forEach { runCatching { it.c.unregisterCallback(it.cb) } }; soon()
     }
-    private val refresh = Runnable { val l = list.toList(); work.execute { plays = l.mapNotNull { runCatching { read(it) }.onFailure { e -> Log.err("재생 정보", e) }.getOrNull() }; changed() } }
+    private val refresh = Runnable { val l = list; work.execute { plays = l.mapNotNull { runCatching { read(it) }.onFailure { e -> Log.err("재생 정보", e) }.getOrNull() }; changed() } }
     private fun soon() { main.removeCallbacks(refresh); main.postDelayed(refresh, 80) }
     private val names = ConcurrentHashMap<String, String>()
     fun appName(pkg: String) = names.getOrPut(pkg) { when (pkg) { "com.google.android.apps.youtube.music" -> "YouTube Music"; else -> runCatching { ctx.packageManager.run { getApplicationLabel(getApplicationInfo(pkg, 0)).toString() } }.getOrDefault(pkg.substringAfterLast('.')) } }
@@ -83,8 +83,8 @@ object Local {
         st?.customActions?.take(8)?.forEach { p.extra += it.action to it.name.toString() }; p.hasQueue = !c.queue.isNullOrEmpty(); return p
     }
     fun plays() = plays.sortedByDescending { it.playing }
-    private fun ctl(sid: String?) = list.toList().find { it.sid == sid }?.c
-    fun controllerOf(pkg: String) = list.toList().find { it.c.packageName == pkg }?.c
+    private fun ctl(sid: String?) = list.find { it.sid == sid }?.c
+    fun controllerOf(pkg: String) = list.find { it.c.packageName == pkg }?.c
     fun queue(sid: String?): List<QueueItem> { val c = ctl(sid) ?: return emptyList(); val now = c.playbackState?.activeQueueItemId; return (c.queue ?: emptyList()).take(200).map { QueueItem(it.queueId.toString(), it.description.title?.toString() ?: "", it.description.subtitle?.toString() ?: "", it.queueId == now) } }
     fun cmd(sid: String?, c: String, v: Any?): Boolean {
         val x = ctl(sid) ?: return false; val t = x.transportControls

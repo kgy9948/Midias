@@ -15,7 +15,7 @@ import kotlin.math.abs
 
 class Member(val id: String, val name: String, val kind: String, val guest: Boolean = false, val me: Boolean = false) {
     @Volatile var state = "wait"; @Volatile var vol = 100; @Volatile var mute = false; @Volatile var offsetMs = 0.0; @Volatile var err = 0.0; @Volatile var rtt = -1.0; @Volatile var buf = 0.0; @Volatile var lat = 0.0; @Volatile var lost = 0L; @Volatile var playing = false; @Volatile var note: String? = null; @Volatile var out: String? = null; @Volatile var left: Double? = null
-    @Volatile var canDj = false; internal var link: Link? = null; internal var rx: Receiver? = null
+    @Volatile var canDj = false; internal var link: Link? = null; internal var rx: Receiver? = null; /** 스스로 나간 것이 아니라 연결이 끊겨 빠짐 */ @Volatile internal var fell = false
     fun json() = obj("id" to id, "name" to name, "kind" to kind, "guest" to guest, "state" to state, "vol" to vol, "mute" to mute, "offset" to offsetMs, "err" to err, "rtt" to rtt, "buf" to buf, "lost" to lost, "lat" to lat, "playing" to playing, "note" to note)
     companion object { fun from(j: JSONObject) = Member(j.txt("id", 60), j.txt("name", 60), j.txt("kind", 12), j.bool("guest")).apply { state = j.txt("state", 8); vol = j.num("vol", 100.0).toInt(); mute = j.bool("mute"); offsetMs = j.num("offset"); err = j.num("err"); rtt = j.num("rtt", -1.0); playing = j.bool("playing"); note = j.str("note"); left = if (j.has("left") && !j.isNull("left")) j.num("left") else null } }
 }
@@ -68,18 +68,20 @@ class JamHost(private val node: Node, private val mp: MediaProjection?, private 
 
     fun invite(l: Link, tell: Boolean = true): String? {
         synchronized(lock) { val old = m.find { it.id == l.id }; if (old != null && old.state != "gone" && old.state != "no") return null; if (m.count { !it.me && it.state != "gone" && it.state != "no" } >= 8) return "full"
-            val x = old ?: Member(l.id, l.name, l.kind, l.guest).also { it.offsetMs = l.peer?.offsetMs ?: 0.0; it.vol = l.peer?.groupVol ?: 100; m += it }; x.link = l; x.state = "wait"; x.note = null }
+            val x = old ?: Member(l.id, l.name, l.kind, l.guest).also { it.offsetMs = l.peer?.offsetMs ?: 0.0; it.vol = l.peer?.groupVol ?: 100; m += it }; x.link = l; x.state = "wait"; x.note = null; x.fell = false }
         if (tell) l.send(obj("t" to "mc.invite", "sid" to sid, "name" to name, "mode" to mode, "ask" to false)); changed(); return null
     }
     fun drop(id: String, state: String? = null) { if (id == dj) dj = null; val x = synchronized(lock) { val x = m.find { it.id == id && !it.me } ?: return; if (state == null) m.remove(x) else x.state = state; x }; sh?.remove(id); x.rx = null; if (state == null) x.link?.send(obj("t" to "mc.end", "sid" to sid)); sendInfo(); changed() }
-    fun linkDown(l: Link) { val x = get(l.id); if (x != null && x.link === l) drop(x.id, "gone") }
+    fun linkDown(l: Link) { val x = get(l.id); if (x == null || x.link !== l) return; val was = x.state == "on" || x.state == "wait"; drop(x.id, "gone"); x.fell = was && !x.guest }
+    /** Wi-Fi 가 잠깐 끊겼던 기기가 돌아오면 다시 부름 (스스로 나간 기기는 부르지 않음). 끊긴 줄 알기 전에 새 연결이 먼저 오기도 함 */
+    fun back(l: Link) { val x = get(l.id) ?: return; if ((x.state == "on" || x.state == "wait") && x.link != null && x.link !== l) drop(x.id, "gone") else if (!x.fell || x.state != "gone") return; x.fell = false; invite(l) }
     fun onMessage(l: Link, j: JSONObject) {
         if (j.str("sid") != sid) return; var x = get(l.id)
         when (j.str("t")) {
             "mc.join" -> { if (x == null || x.state == "gone" || x.state == "no") { if (invite(l, false) == "full") { l.send(obj("t" to "mc.end", "sid" to sid, "why" to "full")); return }; x = get(l.id) }; x!!.link = l; x.state = "on"; x.note = null; x.canDj = j.optJSONArray("feat")?.let { a -> (0 until a.length()).any { a.opt(it) == "dj" } } == true
                 if (sh != null) { val r = sh.add(x.id, x.name); x.rx = r; l.send(obj("t" to "mc.start", "sid" to sid, "name" to name, "stream" to (sh.id.toLong() and 0xffffffffL), "key" to Cr.b64(sh.key), "codec" to codec.name, "slot" to r.slot, "t0" to t0, "buf" to bufMs, "port" to node.port, "vol" to x.vol, "mute" to x.mute, "offset" to x.offsetMs, "master" to master)) } else l.send(obj("t" to "mc.start", "sid" to sid, "name" to name, "own" to true)); sendInfo(); changed() }
             "mc.no" -> { x ?: return; drop(x.id, "no"); x.note = j.txt("why", 40) }
-            "mc.leave" -> x?.let { drop(it.id, "gone") }; "mc.ctl" -> x?.let { ctl(it, j) }
+            "mc.leave" -> x?.let { drop(it.id, "gone"); it.fell = false }; "mc.ctl" -> x?.let { ctl(it, j) }
             "mc.stat" -> x?.apply { err = j.num("err"); rtt = j.num("rtt", -1.0); buf = j.num("buf"); lost = j.num("lost").toLong(); lat = j.num("lat"); playing = j.bool("playing"); note = j.str("note"); outNow(this, j.txt("out", 160)) }
             "mc.suggest" -> { val text = j.txt("text", 200).trim(); val link = Links.web(j.str("link")); if (suggest && x != null && (text != "" || link != null)) { synchronized(lock) { if (asks.size < 50 && asks.count { it.by == x.name } < 10) asks += Ask(Cr.hex(Cr.rand(4)), x.name, text, link) }; sendInfo(); changed() } }
             "mc.adj" -> x?.let { setMember(it.id, offset = it.offsetMs + j.num("d").coerceIn(-50.0, 50.0)) }

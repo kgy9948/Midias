@@ -104,7 +104,7 @@ private fun GuestPage(g: JamGuest) {
                 Bar2(t("이 기기의 볼륨", "Volume here"), g.vol) { g.myVolume(it) }
                 if (Kv.bool("lab.sync", false)) Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(t("이 기기 소리 앞당기기", "Play earlier here"), color = l.text); Small("${off(g.offsetMs)} ms") }; RoundBtn(Icons.Outlined.Remove, t("1 ms 늦추기", "1 ms later")) { g.adjust(-1.0) }; RoundBtn(Icons.Outlined.Add, t("1 ms 앞당기기", "1 ms earlier")) { g.adjust(1.0) } }
                 if (g.micOn) Text(t("소리가 맞는지 재느라 이 기기의 마이크를 쓰고 있습니다. Midias 를 화면에 띄워 두세요.", "This device's microphone is on to measure the sync. Keep Midias on the screen."), color = l.warn)
-                if (sp.focusMute) { Text(t("이 기기에서 다른 소리가 나와 조용히 해 두었습니다.", "Muted because something else is playing on this device."), color = l.warn); NowBtn(t("다시 듣기", "Listen again")) { Hub.hearAgain() } }
+                if (sp.focusMute) { Text(if (Hub.unplugged) t("이어폰이 빠져 소리를 멈춰 두었습니다.", "Muted because the headphones came off.") else t("이 기기에서 다른 소리가 나와 조용히 해 두었습니다.", "Muted because something else is playing on this device."), color = l.warn); NowBtn(t("다시 듣기", "Listen again")) { Hub.hearAgain() } }
             } else Small(t("이 기기의 음악 앱으로 같은 곡을 재생하고 위치만 맞춥니다.", "The same song plays in this device's own app; only the position is aligned."))
         }
         if (g.isDj) NowSection(t("방장", "DJ"), t("${g.name} 대신 재생을 맡고 있습니다. 제목만 적힌 신청은 주인 기기에서 골라야 합니다.", "You're in charge of the music for ${g.name}. Requests with only a title have to be picked on the host device.")) {

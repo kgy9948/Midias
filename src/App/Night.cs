@@ -58,7 +58,7 @@ namespace Midias
                 Back = v0;
                 while (Mono.Now < at)
                 {
-                    Thread.Sleep(Math.Min(Step, Math.Max(100, fade * 1000 / 20))); if (!Mine(run)) { Restore1(v0); return; }
+                    Thread.Sleep(Math.Min(Step, Math.Max(100, fade * 1000 / 20))); if (!Mine(run)) { if (Hub.Running) Restore1(v0); return; }
                     int now = Hub.VolGet(); if (now > last + Bump) { Awake(id, now); return; }           // 줄어드는 소리를 사람이 다시 올림 = 아직 안 잠
                     int v = Math.Max(1, (int)Math.Round(v0 * Curve((Mono.Now - from) / (double)Math.Max(1, at - from)))); if (v < now) { Hub.VolSet(v); last = Hub.VolGet(); } else last = now;
                 }
@@ -71,6 +71,8 @@ namespace Midias
             // 아무래도 멈추지 않는 앱이 있으면 작은 소리 그대로 두고, 조용해진 뒤에 되돌림 (자다가 큰 소리가 나지 않게)
             if (!Hub.AnyPlaying()) Undo(); else Kit.Log("취침 타이머: 멈추지 않는 앱이 있어 볼륨을 낮춘 채로 둠"); Hub.Touch();
         }
+        /// <summary>앱이 끝날 때: 줄이던 중이면 볼륨을 돌려 놓음 (안 그러면 다음에 Midias 를 켤 때까지 이 PC 가 작은 소리로 남음)</summary>
+        public static void Leave() { if (!_fading) return; lock (L) { _run++; _fading = false; } int b = Back; if (b > 0) { _back = -1; Kit.Set("fade.back", -1); Hub.VolSet(b); } }
         static void Restore1(int v0) { _back = -1; Kit.Set("fade.back", -1); Hub.VolSet(v0); }
         static void Awake(string id, int vol) { _back = -1; Kit.Set("fade.back", -1); lock (L) { _fading = false; _at = Mono.Now; } if (id != null) Night.More(10, id); else Set(10, _fade); Hub.VolSet(vol); Hub.Tell("소리를 다시 올려서 10분 뒤로 미뤘습니다", ""); Hub.Touch(); }
         public static J State() { lock (L) return _at == 0 && !_fading ? null : MiniJson.O("id", _id, "fade", _fade, "fading", _fading); }
@@ -136,12 +138,12 @@ namespace Midias
             }
             await Task.WhenAll(g.L.Select(See)).ConfigureAwait(false); if (c.IsCancellationRequested || G != g) return; g.Done = true; Save(); Hub.Touch(); if (g.Bad.Count > 0) Hub.Tell("자기 전", Say(g));
         }
-        static void Save() { lock (K) try { if (G == null) File.Delete(PathOf); else File.WriteAllText(PathOf, MiniJson.Write(G.ToJson()), new UTF8Encoding(false)); } catch (Exception ex) { Kit.Log("자기 전 저장 실패: " + ex.Message); } }
+        static void Save() { lock (K) try { if (G == null) File.Delete(PathOf); else Store.Write(PathOf, MiniJson.Write(G.ToJson())); } catch (Exception ex) { Kit.Log("자기 전 저장 실패: " + ex.Message); } }
         public static void Load()
         {
             try
             {
-                if (!File.Exists(PathOf)) return; var j = MiniJson.Parse(File.ReadAllText(PathOf, Encoding.UTF8)); if (!DateTime.TryParse(MiniJson.Str(j, "until"), null, DateTimeStyles.RoundtripKind, out var u)) return;
+                if (!File.Exists(PathOf)) return; var j = Store.Read(PathOf); if (!DateTime.TryParse(MiniJson.Str(j, "until"), null, DateTimeStyles.RoundtripKind, out var u)) return;
                 var g = new Group { Id = MiniJson.Str(j, "id"), Until = u.ToUniversalTime(), Fade = (int)MiniJson.Num(j, 0, "fade"), Done = MiniJson.Bool(j, false, "done") }; foreach (var o in MiniJson.Arr(MiniJson.Get(j, "devices")) ?? new List<object>()) g.L.Add(new Who { Id = MiniJson.Str(o, "id"), Name = MiniJson.Str(o, "name"), State = MiniJson.Str(o, "state") ?? "none", Got = MiniJson.Bool(o, false, "got") });
                 if (DateTime.UtcNow - g.Until > TimeSpan.FromHours(20)) { G = null; Save(); return; } G = g; if (!g.Done) { if (g.Left > -10) Watch(g); else { foreach (var w in g.L) if (w.State == "ok" || w.State == "ask") w.State = "lost"; g.Done = true; Save(); } }
             }

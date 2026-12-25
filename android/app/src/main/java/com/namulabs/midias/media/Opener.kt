@@ -36,7 +36,11 @@ object Opener {
     private fun searchPage(t: Track, app: String) = if (spotifyLike(app)) (if (Local.installed(SPOTIFY)) view("spotify:search:" + Links.enc(Links.query(t)), SPOTIFY) else view("https://open.spotify.com/search/" + Links.enc(Links.query(t)), null)) else view(Links.ytMusicSearch(t), YTM)
     private fun like(a: Track, b: Track): Boolean { val x = Track.norm(a.title); val y = Track.norm(b.title); return x != "" && y != "" && (x.contains(y) || y.contains(x)) }
 
+    /** 앱을 바로 열 수도, 누를 알림을 띄울 수도 없음 (알림을 막아 둠) → 2분 동안 기다리게 하지 않고 바로 말함 */
+    private val shut get() = !direct && !androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled()
+    private fun lost() = if (shut) "denied" else "timeout"
     private suspend fun launch(i: Intent, t: Track, stage: (String) -> Unit): Boolean {
+        if (shut) return false
         if (direct) { if (runCatching { ctx.startActivity(i) }.onFailure { Log.err("앱 열기", it) }.isSuccess) return true; i.setPackage(null); return runCatching { ctx.startActivity(i) }.isSuccess }
         stage("tap"); MusiService.askOpen(i, t); for (k in 0 until 240) { delay(500); if (!MusiService.askWaiting) return true; if (Local.plays().any { it.playing && (it.t.same(t) || like(it.t, t)) }) { MusiService.askDone(); return true } }
         MusiService.askDone(); return false
@@ -54,12 +58,12 @@ object Opener {
         if (direct != null) {
             val pkg = direct.`package`; val c = pkg?.let { Local.controllerOf(it) }
             if (c != null && (c.playbackState?.actions ?: 0) and PlaybackState.ACTION_PLAY_FROM_URI != 0L) { Local.openUri(c, direct.dataString!!); cur = wait(4) }
-            if (cur == null) { if (!launch(direct, t, stage)) return if (Opener.direct) "failed" else "timeout"; if (!Local.allowed) return null; cur = wait(25) }
+            if (cur == null) { if (!launch(direct, t, stage)) return if (Opener.direct) "failed" else lost(); if (!Local.allowed) return null; cur = wait(25) }
         } else {
             if (Track.norm(t.title) == "") return "need-id"; val pkg = if (spotifyLike(app)) SPOTIFY else YTM; find = true; val c = Local.controllerOf(pkg)
             if (c != null && (c.playbackState?.actions ?: 0) and PlaybackState.ACTION_PLAY_FROM_SEARCH != 0L) { Local.openSearch(c, Links.query(t), extras(t)); cur = wait(6) }
-            val i = playSearch(t, pkg); if (cur == null && i.resolveActivity(ctx.packageManager) != null) { if (!launch(i, t, stage)) return "timeout"; cur = wait(9) }
-            if (cur == null) { if (!launch(searchPage(t, app), t, stage)) return "timeout"; stage("choose"); cur = wait(140) }
+            val i = playSearch(t, pkg); if (cur == null && i.resolveActivity(ctx.packageManager) != null) { if (!launch(i, t, stage)) return lost(); cur = wait(9) }
+            if (cur == null) { if (!launch(searchPage(t, app), t, stage)) return lost(); stage("choose"); cur = wait(140) }
             if (cur != null) (cur.t.yt ?: cur.t.spotify)?.let { TrackMap.learn(t, it) }
         }
         val sid = cur?.sid ?: return "timeout"

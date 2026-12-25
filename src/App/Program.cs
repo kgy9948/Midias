@@ -41,7 +41,7 @@ namespace Midias
         {
             Cli.Begin(); I18n.Init(Kit.Get("lang", "auto")); var a = Cli.Parse(argv); string cmd = a.Count > 0 ? a[0].ToLowerInvariant() : "help";
             if (cmd == "help") { Help(); return 0; } if (cmd == "version") { Cli.Out("Midias " + Kit.Version); return 0; } if (cmd == "serve") return Serve();
-            for (int i = 1; i < a.Count; i++) if (File.Exists(a[i]) || Directory.Exists(a[i])) a[i] = Path.GetFullPath(a[i]);
+            if (cmd == "play" || cmd == "open" || cmd == "connect") for (int i = 1; i < a.Count; i++) if (File.Exists(a[i]) || Directory.Exists(a[i])) a[i] = Path.GetFullPath(a[i]);      // 지금 폴더에 우연히 같은 이름의 파일이 있어도 기기 이름 · 숫자가 바뀌지 않게
             var r = Ipc.Call(a, 400);
             if (r == null)
             {

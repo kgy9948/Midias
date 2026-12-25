@@ -7,9 +7,8 @@ def ps(): return (phone(A) or {}).get('state') or {}
 def who(): return {d['name']: d['state'] for d in ((A('night').get('night') or {}).get('devices') or [])}
 A = Pc('desk', 47770, [media('유리 바다', '파도수집가', yt='aaaaaaaaaa1')])
 try:
-    sh('input keyevent 224; wm dismiss-keyguard; svc wifi enable; svc data enable; dumpsys deviceidle unforce; dumpsys battery reset'); setup(); A.start(); sh('logcat -c -b crash'); sh(f'am start -n {PKG}/com.namulabs.midias.MainActivity'); time.sleep(5)
-    if wait(lambda: any('건너뛰기' in e[0] for e in ui()), 25, .5): tap('건너뛰기')
-    link = A('pair', 'show')['link'].replace('127.0.0.1', '10.0.2.2'); sh(f"am start -a android.intent.action.VIEW -d '{link}' {PKG}"); time.sleep(1.5); tap('연결', last=True); check(wait(lambda: (phone(A) or {}).get('online'), 15), 'paired'); d = phone(A)['id']; pn = phone(A)['name']; check(wait(lambda: 'night' in (phone(A)['state'] or {}).get('feat', [])), 'the phone says it knows bedtime')
+    sh('input keyevent 224; wm dismiss-keyguard; svc wifi enable; svc data enable; dumpsys deviceidle unforce; dumpsys battery reset'); setup(); A.start(); sh('logcat -c -b crash'); seed(); ready()
+    link = A('pair', 'show')['link'].replace('127.0.0.1', '10.0.2.2'); sh(f"am start -a android.intent.action.VIEW -d '{link}' {PKG}"); wait(lambda: any('연결할까요' in e[0] for e in ui()), 40, 1); tap('연결', last=True); check(wait(lambda: (phone(A) or {}).get('online'), 15), 'paired'); d = phone(A)['id']; pn = phone(A)['name']; check(wait(lambda: 'night' in (phone(A)['state'] or {}).get('feat', [])), 'the phone says it knows bedtime')
     if 'quick' not in sys.argv:
         print('screen off, deep sleep'); check(play_test(), 'phone plays'); A('play'); sh('cmd media_session volume --stream 3 --set 10'); time.sleep(1); v0 = vol(); sh('input keyevent 223'); time.sleep(1); r = A('night', '1', '--fade', '20'); check(set(who().values()) == {'ok'}, 'both agreed ' + str(who())); time.sleep(1); print('   screen:', re.findall(r'mWakefulness=(\w+)', sh('dumpsys power'))[:1]); check(held(), 'CPU is kept awake while music plays')
         sh('dumpsys battery unplug; dumpsys deviceidle enable'); print('  ', sh('dumpsys deviceidle force-idle')); vs = []; e = time.time() + 80
