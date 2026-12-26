@@ -15,7 +15,7 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
-    <Version>0.10.2</Version>
+    <Version>0.10.3</Version>
     <Product>Midias</Product>
     <Company>NAMU.LABS</Company>
     <AssemblyTitle>Midias</AssemblyTitle>

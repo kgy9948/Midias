@@ -12,11 +12,15 @@ import androidx.compose.ui.Modifier
 import com.namulabs.midias.core.Links
 import com.namulabs.midias.core.Track
 import com.namulabs.midias.media.Local
+import androidx.compose.ui.graphics.toArgb
 import com.namulabs.midias.media.Opener
 import com.namulabs.midias.ui.*
 import com.namulabs.theme.LocalLook
 import com.namulabs.theme.NowLook
 import com.namulabs.theme.NowThemes
+
+/** 켤 때 나오는 'Android 개발자 확인' 안내의 색 (설정 '안내 다시 보기'도 같이 씀) */
+internal fun warnLook(c: android.content.Context) = NowThemes.lookNow(c).let { FreeDroidWarn.Look(it.surface.toArgb(), it.text.toArgb(), it.sub.toArgb(), it.line.toArgb(), it.accent.toArgb(), it.cardRadius.value) }
 
 class MainActivity : ComponentActivity() {
     companion object { @Volatile var visible = false; private set }
@@ -24,11 +28,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState); AfterUpdate.korean = { Kv.ko }; AfterUpdate.seen(this); Kv.system(resources.configuration); enableEdgeToEdge(); if (savedInstanceState == null) route(intent)
         setContent { NowLook { Surface(Modifier.fillMaxSize(), color = LocalLook.current.window, contentColor = LocalLook.current.text) { if (Ui.wizard) Wizard() else Root() } } }
         NowBoot.play(this, savedInstanceState, NowThemes.isDark(this))
+        FreeDroidWarn.korean = { Kv.ko }; FreeDroidWarn.attach(this, savedInstanceState, { warnLook(this) }, ready = { !Ui.wizard && !NowBoot.showing })
     }
     override fun onStart() { super.onStart(); visible = true; Hub.node.look(true); Hub.node.retryAll(); if (Local.allowed) Local.attach(); MusiService.start(this) }
     override fun onStop() { visible = false; Hub.node.look(false); MusiService.stopIfIdle(); super.onStop() }
     override fun onResume() { super.onResume(); Ui.tick++; Updater.resumed(this) }
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); route(i) }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); FreeDroidWarn.newIntent(this, i); route(i) }
     private fun route(i: Intent?) {
         when (i?.action) {
             "go" -> { MusiService.takeAsked()?.let { x -> runCatching { startActivity(x) }.onFailure { x.setPackage(null); runCatching { startActivity(x) } } }; MusiService.askDone() }

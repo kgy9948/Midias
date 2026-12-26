@@ -1,5 +1,13 @@
 # 변경 내역
 
+## 0.10.3 (2026-12-26)
+- **Android 0.10.3**: 앱을 켜면 Google 의 'Android 개발자 확인' 제도를 알려 주는 안내가 나옵니다. 이번만 닫기 · 다음 업데이트까지 닫기 · 평생 보지 않기 중에서 고르고, 설정에서 다시 볼 수 있습니다
+- PC 는 버전 번호만 바뀌었습니다
+
+---
+- **Android 0.10.3**: A notice about Google's Android developer verification appears when the app opens. Close it once, until the next update or for good; Settings can bring it back
+- PC: only the version number changed
+
 ## 0.10.2 (2026-12-25)
 매일 쓰는 길을 처음부터 다시 걸어 보며 찾은 문제들을 고쳤습니다. 0.10.x · 0.9.x 기기와 그대로 함께 쓸 수 있습니다
 - **mp3 와 flac 에서 자리를 옮기면 1~4초 빗나가던 것을 고쳤습니다.** 내 음악 파일을 옮겨 듣거나 이어 들을 때 가사가 어긋나던 까닭입니다. 길이가 틀리게 보이던 mp3 도 맞게 나옵니다 (PC)

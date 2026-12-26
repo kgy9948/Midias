@@ -74,7 +74,8 @@ fun SettingsScreen() {
             Pane(t("정보", "About")) {
                 H("Midias for Android " + BuildConfig.VERSION_NAME); Small("NAMU.LABS · MIT License"); Small(t("음악 정보와 소리는 연결한 기기 사이에서만 오가고 암호화됩니다. 스트리밍을 내려받거나 계정 정보를 읽지 않습니다.", "Music info and sound travel only between your paired devices, encrypted. Midias never downloads streams or reads your accounts."))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { NowBtn(t("버그 신고", "Report a bug")) { report(c) }; NowBtn(t("메일 보내기", "E-mail")) { runCatching { c.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:kgy9948@naver.com?subject=" + Uri.encode("[Midias Android ${BuildConfig.VERSION_NAME}] ")))) } }; NowBtn("X @daenamu_Labs") { open(c, "https://x.com/daenamu_Labs") }; NowBtn(t("홈페이지 · 후원", "Website · Support")) { open(c, "https://kgy9948.github.io/") }; NowBtn(t("처음 설정 다시", "Run setup again"), kind = Kind.QUIET) { Ui.wizard = true } }
-                Small(t("쓰인 오픈 소스: Concentus (Opus, BSD) · ZXing · AndroidX (Apache 2.0)", "Open source used: Concentus (Opus, BSD) · ZXing · AndroidX (Apache 2.0)"))
+                NowBtn(t("'Android 개발자 확인' 안내 다시 보기", "Show the Android developer verification notice again"), kind = Kind.QUIET) { com.namulabs.midias.FreeDroidWarn.again(c) { com.namulabs.midias.warnLook(c) } }
+                Small(t("쓰인 오픈 소스: Concentus (Opus, BSD) · ZXing · AndroidX · FreeDroidWarn (woheller69, 안내의 문장과 링크) (Apache 2.0)", "Open source used: Concentus (Opus, BSD) · ZXing · AndroidX · FreeDroidWarn (woheller69, text and links of the notice) (Apache 2.0)"))
             }))
     }
 }

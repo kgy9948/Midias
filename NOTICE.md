@@ -8,6 +8,7 @@ Midias — Copyright (c) 2026 NAMU.LABS, MIT License (see LICENSE).
 | QRCoder (Raffael Herrmann) | Windows | MIT |
 | System.Memory · System.Buffers · System.Numerics.Vectors · System.Runtime.CompilerServices.Unsafe (.NET Foundation) | Windows | MIT |
 | ZXing core | Android | Apache-2.0 |
+| FreeDroidWarn (woheller69; 'Android 개발자 확인' 안내의 문장과 링크 · text and links of the notice) | Android | Apache-2.0 |
 | AndroidX (Compose, CameraX, Core, Activity, Lifecycle) · Kotlin · kotlinx.coroutines | Android | Apache-2.0 |
 
 유튜브 뮤직 · YouTube · Spotify 는 각 회사의 상표이며, Midias 는 이들과 관계가 없습니다.
