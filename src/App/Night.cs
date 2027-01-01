@@ -27,6 +27,9 @@ namespace Midias
         public static void Set(double min, int fade = Plain, string id = null)
         {
             lock (L) { _run++; _fading = false; _at = min <= 0 ? 0 : Mono.Now + (long)(Math.Min(min, 1440) * 60e9); _fade = Math.Max(0, Math.Min(600, fade)); _id = min <= 0 ? null : id; Keep(); }
+#if LINUX
+            Hub.Kick();
+#endif
             Undo();
         }
         /// <summary>같은 약속이면 뒤로 미룸</summary>
@@ -38,6 +41,10 @@ namespace Midias
             try { var j = MiniJson.Parse(Kit.Get("sleep.keep", "null")); if (j != null && DateTime.TryParse(MiniJson.Str(j, "until"), null, DateTimeStyles.RoundtripKind, out var u)) { double m = (u.ToUniversalTime() - DateTime.UtcNow).TotalMinutes; if (m > 0.05 && m < 1440) Set(m, (int)MiniJson.Num(j, Plain, "fade"), MiniJson.Str(j, "id")); else Kit.Set("sleep.keep", null); } } catch { Kit.Set("sleep.keep", null); }
             Undo();
         }
+#if LINUX
+        /// <summary>잠들었다 깸: 우리 시계는 잠든 동안 멈춰 있었으므로 남은 시간을 벽시계로 다시 셈. 이미 지났으면 바로 멈춤</summary>
+        public static void Woke() { long a; int f; string id; lock (L) { a = _at; f = _fade; id = _id; } if (a == 0 || _fading) return; try { if (DateTime.TryParse(MiniJson.Str(MiniJson.Parse(Kit.Get("sleep.keep", "null")), "until"), null, DateTimeStyles.RoundtripKind, out var u)) Set(Math.Max(.01, (u.ToUniversalTime() - DateTime.UtcNow).TotalMinutes), f, id); } catch (FormatException) { } }
+#endif
         static void Undo() { int b = Back; if (b > 0 && !_fading && !Hub.AnyPlaying()) { Back = -1; Hub.VolSet(b); } }
 
         /// <summary>1 → 0. 처음에는 천천히, 끝에서도 뚝 끊기지 않게</summary>

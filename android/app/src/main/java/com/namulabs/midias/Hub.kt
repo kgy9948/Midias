@@ -74,15 +74,17 @@ object Hub {
 
     // ── 이 기기의 상태 ──
     @Volatile private var vol = -1; @Volatile private var mute = false; @Volatile private var outs: List<OutDev> = emptyList(); private var n = 0
-    fun local() = DevState(Local.plays().onEach { TrackMap.see(it.t) }.map { jam?.heard(it) ?: it }, vol, mute, outs, false, Sleeper.monoAt, if (Opener.direct) "yes" else "tap", !Local.allowed, DevState.MINE, Sleeper.id, Sleeper.fading)
+    fun local() = DevState(Local.plays().onEach { TrackMap.see(it.t); Keep.Touch.fill(it) }.map { jam?.heard(it) ?: it }, vol, mute, outs, false, Sleeper.monoAt, if (Opener.direct) "yes" else "tap", !Local.allowed, DevState.MINE, Sleeper.id, Sleeper.fading)
     private suspend fun slow() {
         Sleeper.tick(); if (jam != null) poke(); val mp = Local.plays().firstOrNull { it.playing }; Rules.note(mp); Loud.see(outs.firstOrNull { it.on }, vol, mute, mp != null)
+        if (Cap.on) Cap.step(Local.volume).let { if (it >= 0) Local.setVolume(it) }
         if (node.allLinks.isNotEmpty() || MainActivity.visible || n == 0) { val v = Local.volume; val m = Local.muted; val o = if (n % 4 == 0) Local.outputs() else outs; if (v != vol || m != mute || o.map { it.id to it.on } != outs.map { it.id to it.on }) { vol = v; mute = m; outs = o; push() } }; n++
     }
     private var lastKey = ""; private var lastPos: Map<String, Pair<Double, Long>> = emptyMap(); private var was: Set<String> = emptySet(); private val pl = Any()
     private fun push() {
+        Keep.Touch.look()
         synchronized(pl) {
-            val s = local(); val now = Mono.now; val k = s.plays.joinToString(";") { it.sid + it.t.key + it.t.art + it.t.yt + it.playing + it.like + it.hasQueue + it.t.dur + it.rate + it.hold + it.can } + s.vol + s.mute + s.outs.joinToString { it.id + it.on } + s.sleepAt / 2_000_000_000L + s.night + s.fading + s.open + s.needAccess; Rules.note(s.main); History.see("me", myName, s.main)
+            val s = local(); val now = Mono.now; val k = s.plays.joinToString(";") { it.sid + it.t.key + it.t.art + it.t.yt + it.playing + it.like + it.hasQueue + it.t.dur + it.rate + it.hold + it.can + it.loopA + "-" + it.loopB } + s.vol + s.mute + s.outs.joinToString { it.id + it.on } + s.sleepAt / 2_000_000_000L + s.night + s.fading + s.open + s.needAccess; Rules.note(s.main); History.see("me", myName, s.main)
             val jump = s.plays.any { p -> lastPos[p.sid]?.let { (o, at) -> abs(o + (if (p.playing && !p.hold) (now - at) / 1e9 * p.rate else 0.0) - p.now) > 0.15 } == true }; if (k == lastKey && !jump) return; lastKey = k; lastPos = s.plays.associate { it.sid to (it.now to now) }
             val on = s.plays.filter { it.playing }.map { it.sid }.toSet(); val j = s.json(); if ((on - was).isNotEmpty()) j.put("started", true); was = on; node.allLinks.forEach { if (!it.guest) it.send(j) }
         }
@@ -106,14 +108,16 @@ object Hub {
     private fun cmd(sid0: String?, c0: String, v: Any?): Boolean {
         val num = (v as? Number)?.toDouble() ?: 0.0
         when (c0) {
-            "vol" -> { Local.setVolume(num.toInt()); vol = Local.volume; mute = Local.muted; poke(); return true }
+            "vol" -> { Local.setVolume(Cap.limit(num.toInt())); vol = Local.volume; mute = Local.muted; poke(); return true }
             "mute" -> { Local.setMute(v == true); mute = Local.muted; poke(); return true }
             "out" -> return outPanel()
             "sleep" -> { Sleeper.set(num); poke(); return true }
             "night" -> { val g = Night.got(v); poke(); return g }
+            "cap" -> { val g = Cap.set(v as? JSONObject); poke(); return g }
             "pauseall" -> { Local.plays().filter { it.playing }.forEach { Local.cmd(it.sid, "pause", null) }; return true }
         }
         val l = Local.plays(); val sid = sid0?.ifEmpty { null } ?: (if (c0 == "play") l.firstOrNull() else l.firstOrNull { it.playing } ?: l.firstOrNull())?.sid ?: return false
+        if (c0 == "loop") { val j = v as? JSONObject ?: return false; return Keep.Touch.loop(l.firstOrNull { it.sid == sid }, j.num("a"), j.num("b")) }
         val c = if (c0 == "toggle") (if (l.firstOrNull { it.sid == sid }?.playing == true) "pause" else "play") else c0; return Local.cmd(sid, c, v)
     }
     /** 소리 낼 장치 고르기 화면 (Android 는 앱이 직접 바꾸지 못하게 함) */
@@ -152,9 +156,10 @@ object Hub {
         val k = m.str("t") ?: return; if (k.startsWith("mc.")) { jamMessage(l, k, m); return }; if (l.guest) return; val id = m.num("id").toInt()
         fun res(ok: Boolean, err: String? = null) { l.send(obj("t" to "res", "id" to id, "ok" to ok, "err" to err)) }
         when (k) {
-            "state" -> { val st = DevState.from(m); st.plays.forEach { if (it.playing && !it.hold && l.rtt > 0) it.pos += minOf(l.rtt, 1000.0) / 2000 * it.rate }; l.state = st; st.plays.forEach { TrackMap.see(it.t) }; History.see(l.id, l.name, st.main); if (m.bool("started") && Kv.bool("auto.single", false)) cmd(null, "pauseall", null); fire() }
+            "state" -> { val st = DevState.from(m); st.plays.forEach { if (it.playing && !it.hold && l.rtt > 0) it.pos += minOf(l.rtt, 1000.0) / 2000 * it.rate }; l.state = st; Keep.greet(l); st.plays.forEach { TrackMap.see(it.t) }; History.see(l.id, l.name, st.main); if (m.bool("started") && Kv.bool("auto.single", false)) cmd(null, "pauseall", null); fire() }
             "art?" -> { val h = Track.hash(m.str("h")); ArtStore.get(h)?.let { l.send(obj("t" to "art", "h" to h), it) } }
             "art" -> { val h = Track.hash(m.str("h")); if (h != null && bin != null && bin.size < 1 shl 20 && Cr.hex(Cr.sha(bin), 8) == h) { ArtStore.keep(h, bin); fire() } }
+            "keep" -> if (l.peer?.mayControl == true) scope.launch { Keep.got(l, m) }
             "now?" -> l.send(obj("t" to "res", "id" to id, "ok" to true, "state" to local().json()))
             "today?" -> scope.launch { l.send(if (l.peer?.mayControl == true) Today.mine(id) else obj("t" to "res", "id" to id, "ok" to false, "err" to "denied")) }
             "queue?" -> l.send(obj("t" to "res", "id" to id, "ok" to true, "items" to JSONArray(Local.queue(m.str("sid")).let { q -> q.drop(if (q.size <= 100) 0 else maxOf(0, minOf(q.size - 100, q.indexOfFirst { it.now } - 10))).take(100) }.map { it.json() })))

@@ -59,6 +59,7 @@ namespace Midias
         public HashSet<string> Can = new HashSet<string>();
         public List<KeyValuePair<string, string>> Extra = new List<KeyValuePair<string, string>>();   // 앱이 내놓은 다른 단추 (id, 이름)
         public bool HasQueue;
+        public double LoopA, LoopB;                       // 구간 되풀이 중이면 LoopB > 0 (초)
         public double Now { get { double p = Playing && !Hold ? Pos + (Mono.Now - At) / 1e9 * Rate : Pos; if (T.Dur > 0) p = Math.Min(p, T.Dur); return Math.Max(0, p); } }
 
         public Play Copy() => (Play)MemberwiseClone();
@@ -66,7 +67,7 @@ namespace Midias
         {
             var j = MiniJson.O("sid", Sid, "app", App, "name", AppName, "tr", T.ToJson(), "pos", Math.Round(Now, 3), "rate", Rate, "play", Playing, "can", Can.OrderBy(x => x).Cast<object>().ToList());
             if (Shuffle != null) j["shuffle"] = Shuffle.Value; if (Repeat != null) j["repeat"] = Repeat; if (Like >= 0) j["like"] = Like == 1; if (Quality != null) j["quality"] = Quality;
-            if (HasQueue) j["queue"] = true; if (Hold) j["hold"] = true;
+            if (HasQueue) j["queue"] = true; if (Hold) j["hold"] = true; if (LoopB > 0) j["loop"] = new List<object> { Math.Round(LoopA, 2), Math.Round(LoopB, 2) };
             if (Extra.Count > 0) j["extra"] = Extra.Select(x => (object)MiniJson.O("id", x.Key, "name", x.Value)).ToList();
             return j;
         }
@@ -78,6 +79,7 @@ namespace Midias
             if (MiniJson.Get(j, "shuffle") is bool sh) p.Shuffle = sh;
             if (MiniJson.Str(j, "repeat") is string r && (r == "off" || r == "one" || r == "all")) p.Repeat = r;
             if (MiniJson.Get(j, "like") is bool lk) p.Like = lk ? 1 : 0;
+            if (MiniJson.Arr(MiniJson.Get(j, "loop")) is List<object> lp && lp.Count == 2 && lp[0] is double la && lp[1] is double lb && la >= 0 && lb > la && lb < 864000) { p.LoopA = la; p.LoopB = lb; }
             var q = Track.S(j, "quality", 60); if (q != "") p.Quality = q;
             foreach (var x in (MiniJson.Arr(MiniJson.Get(j, "extra")) ?? new List<object>()).Take(12)) p.Extra.Add(new KeyValuePair<string, string>(Track.S(x, "id", 200), Track.S(x, "name", 60)));
             return p;
@@ -103,7 +105,7 @@ namespace Midias
         public HashSet<string> Feats = new HashSet<string>(); public bool Has(string f) => Feats.Contains(f);   // 0.10 부터: 그 기기가 할 줄 아는 것 (night · today · dj). 0.9.x 는 보내지 않으므로 비어 있음
         public string Night; public bool Fading;     // 함께 멈추기로 한 약속 · 지금 소리를 줄이는 중
         /// <summary>이 판이 할 줄 아는 것</summary>
-        public static readonly string[] Mine = { "night", "today", "dj" };
+        public static readonly string[] Mine = { "night", "today", "dj", "keep", "loop" };
         /// <summary>가장 볼 만한 것: 재생 중인 것 먼저</summary>
         public Play Main => Plays.FirstOrDefault(p => p.Playing) ?? Plays.FirstOrDefault();
         public OutDev Out => Outs.FirstOrDefault(o => o.On) ?? Outs.FirstOrDefault();

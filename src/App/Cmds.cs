@@ -33,8 +33,8 @@ namespace Midias
                 case "unknown": return "상대 기기가 이 PC 를 기억하지 못합니다. 다시 연결해 주세요."; case "version": return "두 기기의 Midias 버전이 맞지 않습니다. 업데이트해 주세요."; case "refused": case "proto": return "연결을 확인하지 못했습니다."; case "full": return "MusiConnect 에는 8대까지 참여할 수 있습니다."; case "busy": return "이미 다른 MusiConnect 에 참여하고 있습니다."; case "no-session": return "진행 중인 MusiConnect 가 없습니다.";
                 case "dj": return "지금은 방장이 아닙니다."; case "dj-pick": return "제목만 적힌 신청 곡은 주인 기기에서 골라야 합니다."; case "dj-files": return "주인이 자기 음악 파일을 틀고 있어 링크를 열 수 없습니다."; case "dj-old": return "그 기기의 Midias 를 0.10.0 으로 올려야 방장을 맡길 수 있습니다."; case "old-mic": return "그 기기의 Midias 가 예전 버전이라 소리 크기를 잴 수 없습니다. 업데이트하거나 다른 마이크를 골라 주세요.";
                 case "no-night": return "걸어 둔 '자기 전' 이 없습니다."; case "lab-room": return "설정 › 실험실에서 '방 소리 맞추기' 를 먼저 켜 주세요.";
-                case "lab": return "설정 › 실험실에서 '완벽한 싱크' 를 먼저 켜 주세요."; case "mic-off": return "그 기기의 설정 › 실험실에서 '완벽한 싱크' 를 켜고 마이크를 허용해 주세요."; case "mic-bg": return "그 폰에서 Midias 를 화면에 띄워 둔 채로 다시 해 주세요."; case "few": return "맞출 기기가 두 대 이상 있어야 합니다."; case "quiet": return "소리를 또렷하게 듣지 못했습니다. 볼륨을 올리고 조용한 곳에서 다시 해 주세요."; case "mic": return "마이크를 쓸 수 없습니다."; case "old-windows": return "이 Windows 에서는 앱별 소리 받기를 할 수 없습니다 (Windows 10 2004 이상 필요)."; case "app-closed": return "그 앱이 꺼져 있습니다."; case "usage": return "명령을 확인해 주세요. Midias help";
-                case "failed": return "하지 못했습니다."; case "not-running": return "Midias 를 켜지 못했습니다."; case "bad-link": return "열 수 없는 주소입니다."; case "no-window": return "Midias 창이 열려 있어야 합니다."; case "no-files": return "재생할 음악 파일이 없습니다."; default: return c;
+                case "no-sound": return "소리 서버(PipeWire 또는 PulseAudio)를 찾지 못해 이 컴퓨터의 소리를 나눌 수 없습니다. 음악 파일은 나눌 수 있습니다."; case "lab": return "설정 › 실험실에서 '완벽한 싱크' 를 먼저 켜 주세요."; case "mic-off": return "그 기기의 설정 › 실험실에서 '완벽한 싱크' 를 켜고 마이크를 허용해 주세요."; case "mic-bg": return "그 폰에서 Midias 를 화면에 띄워 둔 채로 다시 해 주세요."; case "few": return "맞출 기기가 두 대 이상 있어야 합니다."; case "quiet": return "소리를 또렷하게 듣지 못했습니다. 볼륨을 올리고 조용한 곳에서 다시 해 주세요."; case "mic": return "마이크를 쓸 수 없습니다."; case "old-windows": return "이 Windows 에서는 앱별 소리 받기를 할 수 없습니다 (Windows 10 2004 이상 필요)."; case "app-closed": return "그 앱이 꺼져 있습니다."; case "usage": return "명령을 확인해 주세요. Midias help";
+                case "failed": return "하지 못했습니다."; case "not-running": return "Midias 를 켜지 못했습니다."; case "bad-link": return "열 수 없는 주소입니다."; case "no-window": return "Midias 창이 열려 있어야 합니다."; case "old": return "그 기기의 Midias 를 먼저 업데이트해 주세요."; case "range": return "끝은 시작보다 1초 넘게 뒤여야 합니다."; case "no-files": return "재생할 음악 파일이 없습니다."; default: return c;
             }
         }
         public static string Code(Exception ex) => ex is WireException w ? w.Code : ex is TimeoutException || ex is System.Net.Sockets.SocketException ? "timeout" : ex is AggregateException a ? Code(a.GetBaseException()) : ex is InvalidOperationException || ex is NotSupportedException ? ex.Message : "failed";
@@ -77,6 +77,26 @@ namespace Midias
                     return Ok("today", rows.Select((r, i) => (object)MiniJson.O("n", i + 1, "at", r.At.ToString("s"), "device", r.DevName, "app", r.App, "title", r.Title, "artist", r.Artist, "heard", r.Heard, "resume", r.Resume, "link", r.Link, "live", r.Live)).ToList());
                 }
                 case "rules": if (a0 == "set") { List<object> rs = null; try { rs = MiniJson.Arr(MiniJson.Parse(a.Count > 1 ? a[1] : "")); } catch { } if (rs == null) return Err("usage"); Rules.All = rs.Select(Rule.From).Where(r => r != null).ToList(); } else if (a0 == "undo") return Wait(Rules.Undo()); return Ok("rules", Rules.All.Select(r => (object)r.ToJson()).ToList(), "text", Rules.All.Select(r => (object)r.Say(x => Hub.Node.Find(x)?.Name)).ToList(), "last", Rules.Fresh?.Why);
+                case "hush": { int n = (a0 == "back" ? Hush.Back() : Hush.All()).GetAwaiter().GetResult(); return n == 0 ? Err("nothing") : Ok("count", n); }
+                case "loop": if (main == null) return Err("nothing"); if (!d.Me && !d.S.Has("loop")) return Err("old"); if (a0 == null) return Ok("loop", main.LoopB > 0 ? new List<object> { main.LoopA, main.LoopB } : null); if (a0 == "off") return Wait(Hub.Do(d.Id, main.Sid, "loop", MiniJson.O("a", 0.0, "b", 0.0))); if (a.Count < 2) return Err("usage"); return Wait(Hub.Do(d.Id, main.Sid, "loop", MiniJson.O("a", Clock(a0), "b", Clock(a[1]))));
+                case "song":
+                {
+                    if (main == null) return Err("nothing"); double At(string s) => s == null || s == "now" ? main.Now : s == "off" ? 0 : Clock(s); bool done = true; string a1 = a.Count > 1 ? a[1] : null;
+                    if (a0 == "start") { double v = At(a1); done = Keep.Set(main.T, x => x.From = v); } else if (a0 == "end") { double v = At(a1); done = Keep.Set(main.T, x => x.To = v); } else if (a0 == "skip") done = Keep.Set(main.T, x => x.Skip = a1 != "off"); else if (a0 == "clear") done = Keep.Set(main.T, x => { x.From = x.To = 0; x.Skip = false; }); else if (a0 != null) return Err("usage");
+                    return done ? Ok("title", main.T.Title, "song", Keep.Song(main.T)?.ToJson(), "text", Keep.Song(main.T)?.Say()) : Err("range");
+                }
+                case "songs": return Ok("songs", Keep.Songs.Select(x => (object)MiniJson.O("title", x.Title, "artist", x.Artist, "text", x.Say(), "song", x.ToJson())).ToList());
+                case "mark": { if (main == null) return Err("nothing"); var b = Keep.Mark(main.T, main.Now, d.Name, string.Join(" ", a)); return b == null ? Err("nothing") : Ok("title", b.T.Title, "position", Math.Round(b.Pos, 1), "id", b.Id); }
+                case "marks":
+                {
+                    var ms = Keep.Marks; if (a0 == "go" || a0 == "remove") { int n = a.Count > 1 ? (int)Num(a[1]) : 1; if (n < 1 || n > ms.Count) return Err("nothing"); if (a0 == "go") return Wait(Keep.Go(ms[n - 1], d.Id)); Keep.Edit(ms[n - 1].Id, null, true); return Ok(); }
+                    return Ok("marks", ms.Select((x, i) => (object)MiniJson.O("n", i + 1, "at", x.Time.ToString("s"), "device", x.Where, "title", x.T.Title, "artist", x.T.Artist, "position", x.Pos, "note", x.Note, "link", Links.Share(x.T))).ToList());
+                }
+                case "limit":
+                {
+                    if (a0 == "off") return Wait(Hub.Do(d.Id, null, "cap", MiniJson.O("on", false))); if (a0 != null) { var j = MiniJson.O("on", true, "vol", Num(a0)); if (a.Count > 1) { var h = a[1].Split('-'); if (h.Length != 2) return Err("usage"); j["h1"] = Num(h[0]); j["h2"] = Num(h[1]) % 24; } var r = Hub.Do(d.Id, null, "cap", j).GetAwaiter().GetResult(); if (!r.Ok || !d.Me) return r.Ok ? Ok() : Err(r.Code); }
+                    return Ok("on", Cap.On, "volume", Cap.Vol, "from", Cap.From, "to", Cap.To, "active", Cap.Active);
+                }
                 case "volumes": if (a0 == "clear") Loud.Clear(); return Ok("volumes", Loud.All().Select(v => (object)MiniJson.O("name", v.Name, "kind", v.Kind, "day", v.Day, "night", v.Night)).ToList());
                 case "output": if (a0 == null || a0 == "list") return Ok("outputs", d.S.Outs.Select(o => (object)o.ToJson()).ToList()); { var o = d.S.Outs.FirstOrDefault(x => x.Id == a0) ?? d.S.Outs.FirstOrDefault(x => x.Name.IndexOf(a0, StringComparison.OrdinalIgnoreCase) >= 0); return o == null ? Err("no-device") : Wait(Hub.Do(d.Id, null, "out", o.Id)); }
                 case "queue": return main == null ? Err("nothing") : Ok("queue", Hub.Queue(d.Id, main.Sid).GetAwaiter().GetResult().Select(q => (object)q.ToJson()).ToList());
@@ -95,7 +115,7 @@ namespace Midias
                 case "forget": if (a0 != null) d = Get(a0); if (d.Me) return Err("usage"); Hub.Node.Forget(d.Id); return Ok();
                 case "lyrics":
                 {
-                    if (main == null) return Err("nothing"); if (a0 == "show") return MainForm.ShowLyrics(d.Id, main.Sid) ? Ok() : Err("no-window"); var ear = LyricView.Ear(d);
+                    if (main == null) return Err("nothing"); if (a0 == "show") return ShowLyrics(d.Id, main.Sid) ? Ok() : Err("no-window"); var ear = LyricView.Ear(d);
                     if (a0 == "offset") { bool o = Cli.Flag(a, "--output"); string v = a.Count > 1 ? a[1] : null; if (v == null) return Err("usage"); int cur = o ? LyricSync.Out(ear.Id, ear.Kind, ear.S.Out) : LyricSync.Song(main.T); int? n = v == "reset" ? (int?)null : v[0] == '+' || v[0] == '-' ? cur + (int)Num(v) : (int)Num(v); if (o) LyricSync.SetOut(ear.Id, ear.S.Out, n); else LyricSync.SetSong(main.T, n); }
                     else if (a0 != null) return Err("usage");
                     var ly = System.Threading.Tasks.Task.Run(() => Lyrics.Get(main.T)).GetAwaiter().GetResult(); main = Hub.Find(d.Id).S.Plays.FirstOrDefault(p => p.Sid == main.Sid) ?? main; double at = LyricView.Pos(d, main); int li = ly?.Synced == true ? ly.At(at) : -1;
@@ -108,6 +128,11 @@ namespace Midias
                 default: return Err("usage");
             }
         }
+#if LINUX
+        public static Func<string, string, bool> ShowLyrics = (d, s) => false;
+#else
+        static bool ShowLyrics(string d, string s) => MainForm.ShowLyrics(d, s);
+#endif
         public static Action Quit;
         static double Num(string s) => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : throw new WireException("usage");
         static double Clock(string s) { double n = 0; foreach (var p in s.Split(':')) n = n * 60 + Num(p); return n; }

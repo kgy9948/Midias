@@ -15,6 +15,6 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="*.cs" />
-    <Compile Include="..\..\src\**\*.cs" Exclude="..\..\src\App\Program.cs" LinkBase="src" /><EmbeddedResource Include="..\..\src\web\listen.html" LogicalName="web.listen.html" />
+    <Compile Include="..\..\src\**\*.cs" Exclude="..\..\src\App\Program.cs;..\..\src\App\Command.cs" LinkBase="src" /><EmbeddedResource Include="..\..\src\web\listen.html" LogicalName="web.listen.html" />
   </ItemGroup>
 </Project>

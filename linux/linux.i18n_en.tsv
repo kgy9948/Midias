@@ -1,0 +1,101 @@
+# Midias 리눅스 영어 표 (한국어<탭>영어)
+{0}에서 MusiConnect 에 초대했습니다. 함께 들을까요?	{0} invites you to MusiConnect. Listen together?
+함께 듣기	Listen together
+MusiConnect 가 진행 중입니다. 끝내면 함께 듣던 기기도 멈춥니다.	MusiConnect is running. If you quit, the other devices stop too.
+계속 듣기	Keep listening
+소리 서버(PipeWire 또는 PulseAudio)를 찾지 못했습니다. 재생 조작과 이어 듣기는 되지만, 볼륨 조절과 이 컴퓨터의 소리 나누기는 할 수 없습니다.	No sound server (PipeWire or PulseAudio) was found. Playback control and handing over music work, but volume control and sharing this computer's sound do not.
+세션 버스(D-Bus)에 연결하지 못해 이 컴퓨터의 재생 정보를 볼 수 없습니다. 다른 기기의 음악은 볼 수 있습니다.	Could not connect to the session bus (D-Bus), so what plays on this computer can't be shown. Music on your other devices can.
+재생 / 멈춤	Play / Pause
+이 컴퓨터에서 재생 중인 음악입니다.	Music playing on this computer.
+기기 {0}대 가운데 {1}대에서 음악이 나오고 있습니다.	Music is playing on {1} of {0} devices.
+이 폰에서 알림 접근을 허용해야 재생 중인 음악이 보입니다.	Allow notification access on this phone to see what it is playing.
+재생 중인 음악이 없습니다	Nothing is playing
+제목 모름	Unknown title
+멈춤	Pause
+좋아요 취소	Remove like
+다른 기기에서 이어 듣기	Continue on another device
+섞어 듣기 끄기	Shuffle off
+모두 반복	Repeat all
+한 곡 반복	Repeat one
+반복 끄기	Repeat off
+복사했습니다.	Copied.
+곡 주소 넣기…	Enter song address…
+취침 타이머 끄기	Turn off sleep timer
+두 번 누르면 그 곡으로 갑니다.	Double-click to jump to a song.
+이 기기의 Midias 는 옛 버전이라 함께할 수 없습니다	this device's Midias is too old to take part
+바로 멈춤	Stop at once
+고른 기기들의 소리를 서서히 줄이다가 함께 멈춥니다. 연결이 끊겨도 기기마다 스스로 멈춥니다.	Fades the chosen devices out and stops them together. Each device stops by itself even if the connection is lost.
+걸어 두기	Set
+몇 분 뒤에	Stop after
+마지막에 줄이는 시간	Fade out over the last
+소리는 보내지 않고 각자 자기 앱으로	No sound is sent, each device uses its own app
+함께 들을 음악 파일	Music files to share
+음악	Music
+음악 폴더	Music folder
+M4A · AAC · WMA 를 읽으려면 시스템에 ffmpeg 꾸러미가 있어야 합니다.	To read M4A, AAC and WMA, the ffmpeg package must be installed on the system.
+연결한 기기가 없어도 시작한 뒤 초대 링크나 브라우저로 함께 들을 수 있습니다.	Even without connected devices you can start and let others join by invitation link or browser.
+소리는 이 네트워크 안에서만 오가고 암호화됩니다. 함께 듣는 동안 이 PC 의 원래 소리는 다른 기기와 같은 박자로 늦춰 냅니다.	The sound stays inside this network and is encrypted. While you listen together, this PC's own sound is delayed to match the other devices.
+차이 {0} ms	{0} ms apart
+못 받은 조각 {0}	{0} pieces lost
+이 PC 에서 나는 소리를 함께 듣고 있습니다.	Listening together to the sound of this PC.
+시간 맞추기…	Adjust timing…
+빼기	Remove
+{0} 더하기	Add {0}
+재는 중…	Measuring…
+크게 하면 Wi-Fi 가 흔들려도 끊기지 않고, 작게 하면 멈춤 · 재생이 빨리 들립니다.	Larger survives shaky Wi-Fi, smaller makes pause and play respond faster.
+어느 기기의 마이크로 들을까요? 그 기기를 스피커들 가운데에 두세요. 기기마다 '삑' 소리가 나고, 녹음은 저장하지도 보내지도 않습니다.	Which device's microphone should listen? Place it between the speakers. Each device beeps, and the recording is neither saved nor sent.
+소리 시간	Sound timing
+곡 제목이나 링크	Song title or link
+방화벽	Firewall
+이 컴퓨터는 {0} 방화벽을 씁니다. 다른 기기가 이 컴퓨터를 찾지 못하면 아래 명령을 터미널에서 직접 실행해 포트를 여세요. Midias 는 방화벽을 바꾸지 않습니다.	This computer uses the {0} firewall. If other devices can't find it, open the port by running this command in a terminal yourself. Midias does not change the firewall.
+명령 복사	Copy command
+이미 열었습니다	Already open
+기기를 연결하거나 이 화면을 떠나면 새 코드로 바뀝니다.	The code changes when a device connects or you leave this page.
+찾는 중입니다. 상대 기기에서 Midias 를 켜 두세요.	Searching. Keep Midias open on the other device.
+주소 (예: 192.168.0.12:47640)	Address (e.g. 192.168.0.12:47640)
+이 기기가 내 PC 에서 곡을 열 수 있게 (이어 듣기)	Let this device open songs on my PC (hand over)
+아직 남은 곡이 없습니다. 30초 넘게 들은 곡이 여기에 쌓입니다.	No songs yet. Songs you listen to for more than 30 seconds collect here.
+어디까지	Up to
+이어 들을 곡을 먼저 고르세요.	Choose a song first.
+연결된 기기가 없습니다.	No device is connected.
+듣던 자리부터 여기서	Continue here
+지난 30일	Last 30 days
+30초 넘게 들은 곡만 남습니다. 기록은 이 PC 에만 있고, 짝지은 기기가 '오늘의 줄' 을 열 때만 지난 하루치를 보여 줍니다.	Only songs heard for more than 30 seconds are kept. The history stays on this PC; paired devices see the last day only when they open Today's line.
+기록 모두 지우기	Delete all history
+이 PC 에 남은 들은 기록을 모두 지울까요? 되돌릴 수 없습니다.	Delete the whole listening history on this PC? This can't be undone.
+0.1초 빠르게	0.1 s earlier
+0.1초 늦게	0.1 s later
+이 컴퓨터의 이름	This computer's name
+다른 기기에 이 이름으로 보입니다.	Other devices see this name.
+무엇을 보나	What Midias looks at
+음악 앱과 브라우저가 데스크톱에 스스로 알리는 곡 정보(MPRIS)만 봅니다. 화면이나 파일을 살피지 않습니다.	Midias only reads the song information that music apps and browsers announce to the desktop themselves (MPRIS). It does not look at your screen or files.
+다른 기기의 음악을 이 컴퓨터의 미디어 키 · 잠금 화면에서도 다루기	Control music on other devices with this computer's media keys and lock screen
+앱이 인터넷 주소로 알려 준 표지 그림도 받기	Also download covers that apps give as a web address
+스포티파이처럼 그림을 주소로만 알려 주는 앱이 있습니다. 켜면 그 그림을 인터넷에서 받습니다.	Some apps, such as Spotify, only give the address of a cover. If this is on, that picture is downloaded from the internet.
+창을 닫아도 알림 영역에서 계속 켜 두기	Keep running in the tray when the window is closed
+이 데스크톱에는 알림 영역이 없습니다. 다른 기기에서 조작하려면 창을 켜 두거나 최소화해 두세요. 창 없이 늘 켜 두려면 터미널에서 'midias serve' 를 쓰세요.	This desktop has no tray. To control this PC from other devices, keep the window open or minimized. To run without a window, use 'midias serve' in a terminal.
+창이 닫혀 있을 때 알림 보이기	Show notifications while the window is closed
+근처 기기에 보이기	Visible to nearby devices
+장치마다 늘 듣는 볼륨을 기억했다가 이어 들을 때 맞추기	Remember the usual volume of each output and use it when music is handed over
+폰에 이어폰을 연결하면 이 PC 에서 듣던 곡을 폰으로 보내기	When headphones are connected to the phone, send this PC's song to the phone
+시스템 기본 장치	System default output
+Opus (가벼움)	Opus (light)
+PCM (원본 그대로, 유선용)	PCM (unchanged, for wired networks)
+함께 들을 때 소리 낼 장치	Output while listening together
+보내는 소리	Sound sent as
+리눅스 판에 없는 것	Not in the Linux version
+작은 플레이어 창, 전역 단축키(데스크톱의 단축키 설정에 'midias toggle' 같은 명령을 넣으세요), 가사에 시각을 직접 넣는 화면, 하루를 그림으로 그린 줄, 방 소리 맞추기 단추(명령줄 'midias connect even' 으로는 됩니다).	The mini player, global hotkeys (add commands such as 'midias toggle' to your desktop's shortcut settings), the editor for timing lyrics yourself, the drawn line of the day, and the button for evening out the room (the command 'midias connect even' does it).
+이어폰을 끼거나 뺄 때 음악을 어디로 옮길지 정합니다.	Choose where the music goes when headphones are plugged in or out.
+이어폰을 끼면	When headphones are plugged in
+듣던 기기에서 여기로 가져오기	Bring the music here
+다른 기기로 보내기	Send it to another device
+멈추기	Pause
+재생 중인 기기	The device that is playing
+무엇을	Do what
+보낼 기기를 고르세요.	Choose the device to send to.
+마이크로 기기와 출력 장치마다 늦는 만큼을 재서 맞추고 기억합니다.	Measures the delay of each device and output with a microphone, corrects it and remembers it.
+Chrome · Chromium · Edge · Brave: 주소 창에 chrome://extensions 를 열고, '개발자 모드' 를 켠 뒤 '압축해제된 확장 프로그램을 로드합니다' 로 아래 폴더를 고릅니다. 그다음 열려 있던 유튜브 탭을 새로 고칩니다.	Chrome, Chromium, Edge, Brave: open chrome://extensions, turn on Developer mode, choose "Load unpacked" and pick the folder below. Then reload your open YouTube tabs.
+Firefox: 서명하지 않은 확장 프로그램이라 about:debugging › 이 Firefox › 임시 부가 기능 로드로만 넣을 수 있고, Firefox 를 끄면 사라집니다. Firefox 는 곡 주소를 스스로 알려 줄 때가 많아 없어도 대개 이어집니다.	Firefox: the extension is not signed, so it can only be added through about:debugging › This Firefox › Load Temporary Add-on, and it is gone when Firefox closes. Firefox often announces the song address itself, so handing over usually works without it.
+Snap · Flatpak 브라우저: 홈의 숨긴 폴더를 볼 수 없어 보이는 폴더에 만들었습니다. 그래도 폴더가 안 보이면 그 브라우저에 홈 폴더 권한을 주어야 합니다.	Snap and Flatpak browsers can't see hidden folders in your home, so a visible folder is used. If the browser still can't see it, give it permission for your home folder.
+이 형식을 읽으려면 ffmpeg 꾸러미가 필요합니다.	The ffmpeg package is needed to read this format.
+소리 서버(PipeWire 또는 PulseAudio)를 찾지 못해 이 컴퓨터의 소리를 나눌 수 없습니다. 음악 파일은 나눌 수 있습니다.	No sound server (PipeWire or PulseAudio) was found, so this computer's sound can't be shared. Music files can.

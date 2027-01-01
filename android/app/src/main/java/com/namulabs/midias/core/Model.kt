@@ -28,14 +28,15 @@ data class Track(
 
 class Play(
     var sid: String = "", var app: String = "", var appName: String = "", var t: Track = Track(), var pos: Double = 0.0, var at: Long = Mono.now, var rate: Double = 1.0, var playing: Boolean = false, var shuffle: Boolean? = null, var repeat: String? = null,
-    var like: Int = -1, var quality: String? = null, val can: MutableSet<String> = sortedSetOf(), val extra: MutableList<Pair<String, String>> = mutableListOf(), var hasQueue: Boolean = false, /** 재생 중이지만 불러오느라 위치가 멈춰 있음 */ var hold: Boolean = false) {
+    var like: Int = -1, var quality: String? = null, val can: MutableSet<String> = sortedSetOf(), val extra: MutableList<Pair<String, String>> = mutableListOf(), var hasQueue: Boolean = false, /** 재생 중이지만 불러오느라 위치가 멈춰 있음 */ var hold: Boolean = false, /** 구간 되풀이 중이면 loopB > 0 (초) */ var loopA: Double = 0.0, var loopB: Double = 0.0) {
     val now: Double get() { var p = if (playing && !hold) pos + (Mono.now - at) / 1e9 * rate else pos; if (t.dur > 0) p = minOf(p, t.dur); return maxOf(0.0, p) }
     fun json() = obj("sid" to sid, "app" to app, "name" to appName, "tr" to t.json(), "pos" to now, "rate" to rate, "play" to playing, "can" to JSONArray(can.toList())).also { j ->
-        shuffle?.let { j.put("shuffle", it) }; repeat?.let { j.put("repeat", it) }; if (like >= 0) j.put("like", like == 1); quality?.let { j.put("quality", it) }; if (hasQueue) j.put("queue", true); if (hold) j.put("hold", true); if (extra.isNotEmpty()) j.put("extra", JSONArray(extra.map { obj("id" to it.first, "name" to it.second) }))
+        shuffle?.let { j.put("shuffle", it) }; repeat?.let { j.put("repeat", it) }; if (like >= 0) j.put("like", like == 1); quality?.let { j.put("quality", it) }; if (hasQueue) j.put("queue", true); if (hold) j.put("hold", true); if (loopB > 0) j.put("loop", JSONArray(listOf(loopA, loopB))); if (extra.isNotEmpty()) j.put("extra", JSONArray(extra.map { obj("id" to it.first, "name" to it.second) }))
     }
     companion object {
         fun from(j: JSONObject) = Play(j.txt("sid", 120), j.txt("app", 160), j.txt("name", 80), Track.from(j.optJSONObject("tr")), j.num("pos").coerceIn(0.0, 864000.0), Mono.now, j.num("rate", 1.0).let { if (it <= 0 || it > 4) 1.0 else it }, j.bool("play"), j.opt("shuffle") as? Boolean,
             j.str("repeat")?.takeIf { it == "off" || it == "one" || it == "all" }, when (j.opt("like")) { true -> 1; false -> 0; else -> -1 }, j.txt("quality", 60).ifEmpty { null }, hasQueue = j.bool("queue"), hold = j.bool("hold")).also { p ->
+            j.optJSONArray("loop")?.let { a -> val x = a.optDouble(0, -1.0); val y = a.optDouble(1, -1.0); if (x >= 0 && y > x && y < 864000) { p.loopA = x; p.loopB = y } }
             j.optJSONArray("can")?.let { a -> for (i in 0 until minOf(a.length(), 30)) (a.opt(i) as? String)?.takeIf { it.length < 20 }?.let(p.can::add) }; j.optJSONArray("extra").objects(12).forEach { p.extra += it.txt("id", 200) to it.txt("name", 60) }
         }
     }
@@ -55,7 +56,7 @@ class DevState(val plays: List<Play> = emptyList(), val vol: Int = -1, val mute:
     val out get() = outs.firstOrNull { it.on } ?: outs.firstOrNull()
     fun json() = obj("t" to "state", "plays" to JSONArray(plays.map { it.json() }), "vol" to vol, "mute" to mute, "outs" to JSONArray(outs.map { it.json() }), "canout" to canOut, "open" to open).also { val l = (sleepAt - Mono.now) / 1e9; if (sleepAt != 0L && l > 0) it.put("sleep", l); if (needAccess) it.put("access", false); if (feats.isNotEmpty()) it.put("feat", JSONArray(feats.sorted())); night?.let { n -> it.put("night", n) }; if (fading) it.put("fading", true) }
     companion object { fun from(j: JSONObject) = DevState(j.optJSONArray("plays").objects(12).map(Play::from), j.num("vol", -1.0).toInt(), j.bool("mute"), j.optJSONArray("outs").objects(20).map(OutDev::from), j.bool("canout"), j.num("sleep").coerceIn(0.0, 86400.0).let { if (it > 0) Mono.now + (it * 1e9).toLong() else 0 }, j.txt("open", 5).ifEmpty { "yes" }, !j.bool("access", true), j.optJSONArray("feat")?.let { a -> (0 until minOf(30, a.length())).mapNotNull { a.opt(it) as? String }.filter { it.length < 20 }.toSet() } ?: emptySet(), j.txt("night", 40).ifEmpty { null }, j.bool("fading"))
-        val MINE = setOf("night", "today", "dj") }
+        val MINE = setOf("night", "today", "dj", "keep", "loop") }
 }
 
 object Links {

@@ -25,7 +25,11 @@ namespace Midias.Sync
         bool _shuffle; readonly HashSet<string> _done = new HashSet<string>(); readonly List<string> _was = new List<string>();
         public bool Shuffle { get => _shuffle; set { lock (_lock) { if (_shuffle == value) return; _shuffle = value; _done.Clear(); _was.Clear(); if (value && _cur >= 0) _done.Add(_q[_cur].Id); } } }
 
+#if LINUX
+        static int StrCmpLogicalW(string a, string b) => NowKit.UI.TList.Natural(a, b);
+#else
         [System.Runtime.InteropServices.DllImport("shlwapi.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int StrCmpLogicalW(string a, string b);
+#endif
         public const int Most = 20000;                      // 폴더 하나에서 (넘으면 알려 줌)
         /// <summary>열 수 없는 폴더가 섞여 있어도 나머지는 넣음. 차례는 탐색기처럼 (2 다음에 10)</summary>
         static void Walk(string d, List<string> l, int deep = 0)
@@ -81,7 +85,7 @@ namespace Midias.Sync
         readonly Dictionary<string, double> _len = new Dictionary<string, double>();        // 풀어 보고 안 진짜 길이 (태그에 적힌 것보다 먼저)
         void Len(Item x, double d) { if (d <= 0 || Math.Abs(x.T.Dur - d) < .5) return; _len[x.Id] = d; var t = x.T.Copy(); t.Dur = d; x.T = t; Rev++; }
 
-        long _given; int _dry;                              // 이 파일에서 나온 샘플 · 아무것도 나오지 않은 파일이 몇 번 이어졌는지
+        Resample48 _carry; long _given; int _dry;                              // 이 파일에서 나온 샘플 · 아무것도 나오지 않은 파일이 몇 번 이어졌는지
         /// <summary>i 번째 곡을 엶. 열 수 없으면 dir 쪽으로 다음 것. 모두 안 되면 자리는 그대로 두고 멈춤 (드라이브가 돌아오면 이어서 재생)</summary>
         void Go(int i, bool play, double pos = 0, int dir = 1)
         {
@@ -89,10 +93,10 @@ namespace Midias.Sync
             var order = dir < 0 ? Enumerable.Range(0, i + 1).Reverse().Concat(Enumerable.Range(i + 1, _q.Count - i - 1)) : Enumerable.Range(i, _q.Count - i).Concat(Repeat == "all" ? Enumerable.Range(0, i) : new int[0]); long until = Mono.True + 3_000_000_000L; string bad = null;
             foreach (int k in order)
             {
-                try { _f = new AudioFile(_q[k].Path); if (k == i && pos > 0.05) _f.Seek(pos); else pos = 0; _cur = k; Len(_q[k], _f.Dur); break; }
+                try { _f = new AudioFile(_q[k].Path); if (k == i && pos > 0.05) _f.Seek(pos); else { pos = 0; _f.Carry = _carry; } _cur = k; Len(_q[k], _f.Dur); break; }
                 catch (Exception ex) { _f?.Dispose(); _f = null; bad = bad ?? Path.GetFileName(_q[k].Path); Kit.Log("음악 파일 열기 실패: " + ex.GetType().Name + " " + ex.HResult.ToString("X8")); if (Mono.True > until) break; }      // 사라진 네트워크 드라이브는 파일마다 오래 걸림
             }
-            if (_f == null) { _cur = i; _pos = pos; _play = false; } else { _pos = pos; _play = play; if (_shuffle) _done.Add(_q[_cur].Id); }
+            _carry = null; if (_f == null) { _cur = i; _pos = pos; _play = false; } else { _pos = pos; _play = play; if (_shuffle) _done.Add(_q[_cur].Id); }
             if (bad != null) { Error = bad; bool all = _f == null; System.Threading.ThreadPool.QueueUserWorkItem(_ => Failed?.Invoke(bad, all)); } else Error = null;
             Fresh(); Note(); if (!_q[_cur].Read || !_q[_cur].Cover) System.Threading.ThreadPool.QueueUserWorkItem(_ => Look());
         }
@@ -155,7 +159,7 @@ namespace Midias.Sync
                 int got = 0; for (int k = 0; k < 3 && got < Ring.Block && _play && _f != null; k++)
                 {
                     _at = index + got; int n; try { n = Pull(got, Ring.Block - got); } catch (Exception ex) { Kit.Log("음악 파일 읽기 오류: " + ex.Message); n = 0; } _pos += n / 48000.0; got += n; _given += n; if (_f != null && _f.Dur > 0 && _pos > _q[_cur].T.Dur + 1) Len(_q[_cur], Math.Ceiling(_pos + 1));
-                    if (got < Ring.Block) { _at = index + got; if (!Tight && _given > 0 && _pos > 1) Len(_q[_cur], _pos); Step(true); next = true; }      // 끝까지 나온 길이가 진짜 길이
+                    if (got < Ring.Block) { _at = index + got; if (!Tight && _given > 0 && _pos > 1) Len(_q[_cur], _pos); _carry = Tight ? null : _f?.Carry; Step(true); next = true; }      // 끝까지 나온 길이가 진짜 길이
                 }
                 _at = index + Ring.Block; Array.Clear(_b, got * 2, (Ring.Block - got) * 2);
             }

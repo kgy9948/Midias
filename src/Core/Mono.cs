@@ -36,8 +36,12 @@ namespace Midias
         public static long FromQpc100(ulong q) => FromTrue((long)(q * 100));
 
         // Windows 의 기본 잠들기 간격은 15.6 ms 라 소리를 제때 나르지 못함 → MusiConnect 가 도는 동안에만 1 ms 로
+#if LINUX
+        static int timeBeginPeriod(int ms) => 0; static int timeEndPeriod(int ms) => 0;
+#else
         [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern int timeBeginPeriod(int ms);
         [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern int timeEndPeriod(int ms);
+#endif
         public sealed class Fine : IDisposable { bool _on = true; public Fine() => timeBeginPeriod(1); public void Dispose() { if (_on) { _on = false; timeEndPeriod(1); } } }
         public static string Env(string name) => Test ? Environment.GetEnvironmentVariable(name) : null;
     }

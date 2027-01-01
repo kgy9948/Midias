@@ -65,7 +65,7 @@ namespace Midias.Sync
             else if (src.Kind == "system" || src.Kind == "app")
             {
                 _cl = new CaptureLock(48000);
-                if (Com.ProcessLoopbackOk) { _duck = new Devices.Duck(src.Kind == "app" ? src.Exe : null); _gain = 1 / Devices.Duck.Level; } else { PlayHere = false; Error = "old-windows"; }
+                if (Com.ProcessLoopbackOk) { _duck = new Devices.Duck(src.Kind == "app" ? src.Exe : null); _gain = 1 / Devices.Duck.Level; } else { PlayHere = false; Error = Com.NoCapture; }
                 _cap = new Capture(src.Kind == "app" ? CapKind.App : CapKind.System, () => Devices.RootPid(src.Exe), Got, () => { lock (_clock) _cl.Gap(); });
             }
             _speakerDevice = deviceId; if (PlayHere) StartSpeaker();
@@ -203,7 +203,7 @@ namespace Midias.Sync
             BufMs = Math.Max(100, Math.Min(2000, ms)); if (Speaker != null) Speaker.T0 = T0;
             foreach (var m in Members) m.Link?.Send(MiniJson.O("t", "mc.time", "sid", Sid, "t0", T0, "buf", BufMs)); Changed?.Invoke();
         }
-        public void SetPlayHere(bool on) { if (_sh == null || on == (Speaker != null) || on && Error == "old-windows") return; PlayHere = on; if (on) { StartSpeaker(); Speaker.MarkK = Me.Mk; } else { Speaker.Dispose(); Speaker = null; } Changed?.Invoke(); }
+        public void SetPlayHere(bool on) { if (_sh == null || on == (Speaker != null) || on && Error == Com.NoCapture) return; PlayHere = on; if (on) { StartSpeaker(); Speaker.MarkK = Me.Mk; } else { Speaker.Dispose(); Speaker = null; } Changed?.Invoke(); }
 
         // ── 곡 정보 나누기 ──
         public Play NowPlay()
@@ -220,7 +220,7 @@ namespace Midias.Sync
         /// <summary>앱이 말하는 위치 → 이 세션에서 모두에게 들리는 위치 (다른 앱의 재생이면 그대로)</summary>
         public Play Heard(Play p)
         {
-            if (Mode != "share" || Files != null || Error == "old-windows" || !p.Playing || p.Sid == "musiconnect" || Source.Kind == "app" && !string.Equals(AppNames.Exe(p.App) + ".exe", Source.Exe, StringComparison.OrdinalIgnoreCase)) return p;
+            if (Mode != "share" || Files != null || Error == Com.NoCapture || !p.Playing || p.Sid == "musiconnect" || Source.Kind == "app" && !string.Equals(AppNames.Exe(p.App) + ".exe", Source.Exe, StringComparison.OrdinalIgnoreCase)) return p;
             var c = p.Copy(); c.Pos = Math.Max(0, p.Now - (p.Hold ? 0 : BufMs / 1000.0 * p.Rate)); c.At = Mono.Now; return c;
         }
         public J Info()

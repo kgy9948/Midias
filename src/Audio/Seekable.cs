@@ -29,8 +29,32 @@ namespace Midias.Audio
         public void Dispose() => _f.Dispose();
     }
 
+    /// <summary>부호기가 앞뒤에 덧붙인 빈 소리 (앨범이 끊김 없이 이어지게 잘라 낼 몫). mp3 = LAME · Info 머리, m4a = 편집 목록(elst)</summary>
+    static class Padded
+    {
+        /// <summary>lead: 앞에서 버릴 샘플, len: 그 뒤의 진짜 샘플 수. 모르면 false</summary>
+        public static bool Of(string path, string ext, out double lead, out double len)
+        {
+            lead = len = 0; try { using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 14)) return ext == ".mp3" ? FrameMap.Lame(f, out lead, out len) : ext == ".m4a" && Mp4(f, out lead, out len); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is IndexOutOfRangeException) { return false; }
+        }
+        static uint U(byte[] b, int o) => (uint)(b[o] << 24 | b[o + 1] << 16 | b[o + 2] << 8 | b[o + 3]);
+        static bool Mp4(FileStream f, out double lead, out double len)
+        {
+            lead = len = 0; var h = new byte[16]; long at = 0; byte[] m = null; for (int i = 0; i < 200 && at + 8 <= f.Length; i++) { f.Position = at; if (f.Read(h, 0, 16) < 8) return false; long n = U(h, 0); if (n == 1) n = (long)U(h, 8) << 32 | U(h, 12); if (n == 0) n = f.Length - at; if (n < 8) return false; if (U(h, 4) == 0x6D6F6F76) { if (n > 64 << 20 || at + n > f.Length) return false; m = new byte[n]; f.Position = at; int o = 0, k; while (o < m.Length && (k = f.Read(m, o, m.Length - o)) > 0) o += k; break; } at += n; }
+            if (m == null) return false; double scale = 0, media = 0, all = 0, seg = 0, from = 0; int edits = 0, tracks = 0;
+            void Walk(int a, int b) { while (a + 8 <= b) { long n = U(m, a); uint t = U(m, a + 4); if (n < 8 || a + n > b) return; int e = a + (int)n, p = a + 8; if (t == 0x7472616B) tracks++; if (t == 0x7472616B || t == 0x65647473 || t == 0x6D646961) Walk(p, e); else if (t == 0x6D766864 && e - p >= 24) scale = U(m, p + (m[p] == 1 ? 20 : 12)); else if (t == 0x6D646864 && e - p >= 24) { media = U(m, p + (m[p] == 1 ? 20 : 12)); all = m[p] == 1 ? U(m, p + 28) : U(m, p + 16); } else if (t == 0x656C7374 && e - p >= 20) { edits = (int)U(m, p + 4); if (m[p] == 0) { seg = U(m, p + 8); from = (int)U(m, p + 12); } else if (e - p >= 24) { seg = ((double)U(m, p + 8) * 4294967296.0) + U(m, p + 12); from = ((double)(int)U(m, p + 16) * 4294967296.0) + U(m, p + 20); } } a = e; } }
+            Walk(8, m.Length); if (tracks != 1 || edits != 1 || scale <= 0 || media <= 0 || from < 0 || from > media || seg <= 0) return false; lead = from / media; len = seg / scale; double exact = (all - from) / media; if (Math.Abs(exact - len) < .003) len = exact; return true;      // 초로 돌려줌
+        }
+    }
+
     sealed class FrameMap
     {
+        /// <summary>Info · Xing 머리에 적힌 덧붙인 샘플 수 (초로 돌려줌). Windows 의 푸는 쪽이 처음에 한 프레임(1152)을 더 내놓음 (재어 봄)</summary>
+        public static bool Lame(FileStream f, out double lead, out double len)
+        {
+            lead = len = 0; var h = new byte[10]; if (f.Read(h, 0, 10) < 10) return false; f.Position = AfterId3(Pad(h), 0); var b = new byte[8192]; int n = f.Read(b, 0, b.Length); Array.Resize(ref b, n); long i = First(b, out int rate, out int samples); if (i < 0) return false; int x = -1; foreach (int o in new[] { 36, 21, 13 }) if (i + o + 120 < n && (b[i + o] == 'X' && b[i + o + 1] == 'i' || b[i + o] == 'I' && b[i + o + 1] == 'n') && b[i + o + 3] == (b[i + o] == 'X' ? 'g' : 'o')) x = (int)i + o; if (x < 0 || (b[x + 7] & 1) == 0) return false;
+            int fl = b[x + 7]; long frames = (long)b[x + 8] << 24 | (uint)(b[x + 9] << 16 | b[x + 10] << 8 | b[x + 11]); int q = x + 12 + ((fl & 2) != 0 ? 4 : 0) + ((fl & 4) != 0 ? 100 : 0) + ((fl & 8) != 0 ? 4 : 0); if (q + 24 > n || b[q] < 'A') return false; int d = b[q + 21] << 4 | b[q + 22] >> 4, p = (b[q + 22] & 15) << 8 | b[q + 23]; if (d == 0 && p == 0 || d > 3000 || frames < 2) return false; lead = (d + 1152.0) / rate; len = (frames * samples - d - p) / (double)rate; return len > 0;
+        }
         public long[] Off; public int Samples, Rate; public bool Told; public double Dur => Off.Length * (double)Samples / Rate;      // Told: 길이를 적어 둔 머리 프레임이 있음
         const long Most = 400L << 20;
         static byte[] All(string path) { using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16)) { if (f.Length > Most) return null; var b = new byte[f.Length]; int o = 0, k; while (o < b.Length && (k = f.Read(b, o, b.Length - o)) > 0) o += k; return b; } }

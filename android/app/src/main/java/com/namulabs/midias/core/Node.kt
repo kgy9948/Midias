@@ -31,6 +31,7 @@ class Peer(val id: String, @Volatile var name: String, @Volatile var kind: Strin
 class Link(val ch: Channel, val peer: Peer?, val guest: Boolean) {
     val who get() = ch.remote; val id get() = who.id; val name get() = peer?.name ?: who.name; val kind get() = who.kind
     @Volatile var state = DevState(); @Volatile var lastRx = Mono.now; @Volatile var rtt = -1.0
+    /** 곡 손질 · 갈피를 이 연결로 이미 보냈는지 */ @Volatile internal var kept = false
     private val out = LinkedBlockingQueue<Pair<JSONObject, ByteArray?>>(400)
     internal fun start() = thread(name = "mn-send", isDaemon = true) { try { while (!ch.closed) { val m = out.poll(20, TimeUnit.SECONDS) ?: continue; ch.send(m.first, m.second) } } catch (_: Exception) { ch.close() } }
     fun send(m: JSONObject, bin: ByteArray? = null): Boolean = !ch.closed && out.offer(m to bin)
@@ -78,7 +79,7 @@ class Node(private val ctx: Context, override val me: DevInfo) : Door {
     fun start() {
         for (i in 0 until 6) { val p = Kv.int("port", PORT) + i * 10
             try { val s = ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(p), 16) }; val u = try { DatagramSocket(p) } catch (e: IOException) { s.close(); throw e }; runCatching { u.receiveBufferSize = 1 shl 20; u.sendBufferSize = 1 shl 20; u.trafficClass = 0xB8 }; tcp = s; udp = u; port = p; error = null; break } catch (e: IOException) { error = e.message } }
-        tcp?.let { s -> thread(name = "mn-accept", isDaemon = true) { while (!stop) { val c = try { s.accept() } catch (_: IOException) { if (stop) return@thread; Thread.sleep(100); continue }; pool.execute { serve(c) } } } }
+        tcp?.let { s -> thread(name = "mn-accept", isDaemon = true) { while (!stop) { val c = try { s.accept() } catch (_: IOException) { if (stop) return@thread; Thread.sleep(100); continue }; knocked(c); pool.execute { serve(c) } } } }
         startDisc(); clock.scheduleWithFixedDelay({ runCatching { tick() }.onFailure { Log.err("연결 관리", it) } }, 300, 3000, TimeUnit.MILLISECONDS)
         runCatching { cm.registerNetworkCallback(NetworkRequest.Builder().removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(), net) }
         Log.add("연결점 시작: 포트 $port")
@@ -174,12 +175,13 @@ class Node(private val ctx: Context, override val me: DevInfo) : Door {
     /** 누구인지 아직 말하지 않은 연결. 자리가 모자라면 가장 많이 두드린 주소의 가장 오래된 것을, 20초가 지나면 모두 내보냄 (PC Node.cs 와 같음) */
     private class Knock(val c: Socket) { val from: String = c.inetAddress?.hostAddress ?: ""; val at = Mono.now }
     private val knocks = ArrayList<Knock>()
+    /** 온 차례대로(받는 스레드에서) 셈: 몰아친 연결들 뒤에 온 내 기기가 먼저 밀려나지 않게 */
     private fun knocked(c: Socket) { val out = synchronized(knocks) { knocks += Knock(c); if (knocks.size > 24) knocks.groupBy { it.from }.values.maxBy { it.size }.minBy { it.at }.also { knocks.remove(it) } else null }; runCatching { out?.c?.close() } }
     private fun known(c: Socket) { synchronized(knocks) { knocks.removeAll { it.c === c } } }
     private fun dropSlow() { val old = Mono.now - 20_000_000_000L; val l = synchronized(knocks) { knocks.filter { it.at < old }.also { knocks.removeAll(it.toSet()) } }; l.forEach { runCatching { it.c.close() } } }
     private fun serve(c: Socket) {
         var mine = false
-        try { knocked(c); c.soTimeout = 8000; if (String(Wire.readAll(c.getInputStream(), 4), Charsets.US_ASCII) == "MUS1") { val ch = Wire.accept(c, this); mine = true; known(c); adopt(ch) } }
+        try { c.soTimeout = 8000; if (String(Wire.readAll(c.getInputStream(), 4), Charsets.US_ASCII) == "MUS1") { val ch = Wire.accept(c, this); mine = true; known(c); adopt(ch) } }
         catch (e: WireException) { Log.add("연결 거절: " + e.code) } catch (_: Throwable) { } finally { known(c); if (!mine) runCatching { c.close() } }
     }
     private fun adopt(c: Channel): Link {

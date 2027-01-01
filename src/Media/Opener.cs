@@ -5,7 +5,9 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+#if !LINUX
 using Microsoft.Win32;
+#endif
 using NowKit;
 
 namespace Midias
@@ -16,7 +18,7 @@ namespace Midias
         public static string UrlFor(Track t, double pos)
         {
             if (t.Yt != null) return t.Video ? Links.YtWatch(t.Yt, pos) : Links.YtMusic(t.Yt, pos);
-            if (t.Spotify != null) { try { using (var k = Registry.ClassesRoot.OpenSubKey(@"spotify\shell\open\command")) if (k != null) return t.Spotify; } catch { } return Links.Share(t); }
+            if (t.Spotify != null) return SpotifyApp ? t.Spotify : Links.Share(t);
             return Links.Web(t.Url);
         }
         /// <summary>null = 재생 시작됨. 주소를 모르는 곡은 공식 검색 화면을 열고(stage "choose") 사용자가 고른 곡이 재생되기를 기다림. 아니면 이유: need-id(제목도 모름) · timeout(열었지만 재생이 확인되지 않음) · failed</summary>
@@ -28,7 +30,7 @@ namespace Midias
             bool viaExt = false;
             if (media is FakeMedia fm) fm.Opened(t, "test");
             else if (find && ext != null && ext.On && url.StartsWith("https://music.")) viaExt = ext.Search(Links.Query(t)); else if (t.Yt != null && ext != null && ext.On) viaExt = ext.Open(t.Yt, t.Video, pos + 1, true);
-            if (!viaExt && !(media is FakeMedia)) { try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); } catch (Exception ex) { Kit.Log("곡 열기 실패: " + ex.Message); return "failed"; } }
+            if (!viaExt && !(media is FakeMedia)) { try { Go(url); } catch (Exception ex) { Kit.Log("곡 열기 실패: " + ex.Message); return "failed"; } }
             bool Fresh(Play p) => !before.TryGetValue(p.Sid, out var b) || b != p.T.Key + "|" + p.Playing;
             Play Pick() { var l = media.Plays(); if (find) return l.FirstOrDefault(p => p.Playing && Fresh(p) && (p.T.Same(t) || Like(p.T, t))); return l.FirstOrDefault(p => p.T.Same(t)) ?? l.FirstOrDefault(p => Fresh(p) && Like(p.T, t)) ?? (t.Title == "" || t.Yt != null ? l.FirstOrDefault(p => Fresh(p) && (AppNames.IsBrowser(p.App) || p.App == "test")) : null); }
             Func<Play> Pick2 = null; int asked = 0; long until = Mono.True + (find ? 150_000_000_000L : 25_000_000_000L); Play cur = null;
@@ -46,7 +48,17 @@ namespace Midias
             }
             return null;
         }
-        static string SpotifySearch(Track t) { try { using (var k = Registry.ClassesRoot.OpenSubKey(@"spotify\shell\open\command")) if (k != null) return Links.SpotifySearch(t); } catch { } return "https://open.spotify.com/search/" + Uri.EscapeDataString(Links.Query(t)); }
+#if LINUX
+        static bool SpotifyApp => Handlers.Has("spotify");
+#else
+        static bool SpotifyApp { get { try { using (var k = Registry.ClassesRoot.OpenSubKey(@"spotify\shell\open\command")) return k != null; } catch { return false; } } }
+#endif
+        static string SpotifySearch(Track t) { if (SpotifyApp) return Links.SpotifySearch(t); return "https://open.spotify.com/search/" + Uri.EscapeDataString(Links.Query(t)); }
+#if LINUX
+        static void Go(string url) => Kit.Open(url);
+#else
+        static void Go(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
+#endif
         static bool Like(Track a, Track b) { string x = Track.Norm(a.Title), y = Track.Norm(b.Title); return x != "" && y != "" && (x.Contains(y) || y.Contains(x)); }
     }
 

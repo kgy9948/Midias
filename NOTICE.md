@@ -4,8 +4,8 @@ Midias — Copyright (c) 2026 NAMU.LABS, MIT License (see LICENSE).
 
 | 구성 요소 · Component | 쓰는 곳 · Used in | 라이선스 · License |
 |---|---|---|
-| Concentus (Opus port, Logan Stromberg 외; Opus © Xiph.Org, Skype, CSIRO, Microsoft 외) | Windows, Android | BSD-3-Clause |
-| QRCoder (Raffael Herrmann) | Windows | MIT |
+| Concentus (Opus port, Logan Stromberg 외; Opus © Xiph.Org, Skype, CSIRO, Microsoft 외) | Windows, Linux, Android | BSD-3-Clause |
+| QRCoder (Raffael Herrmann) | Windows, Linux | MIT |
 | System.Memory · System.Buffers · System.Numerics.Vectors · System.Runtime.CompilerServices.Unsafe (.NET Foundation) | Windows | MIT |
 | ZXing core | Android | Apache-2.0 |
 | FreeDroidWarn (woheller69; 'Android 개발자 확인' 안내의 문장과 링크 · text and links of the notice) | Android | Apache-2.0 |

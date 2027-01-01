@@ -31,6 +31,7 @@ namespace Midias
         public Peer Peer; public DevInfo Who; public Channel Ch; public bool Guest;
         public DevState State = new DevState(); public long LastRx = Mono.True; public bool HasState;
         public double Rtt = -1;                              // ms (TCP 왕복)
+        internal bool Kept;                                  // 곡 손질 · 갈피를 이 연결로 이미 보냈는지
         readonly BlockingCollection<Action> _out = new BlockingCollection<Action>(400);
         internal void Start(string name)
         {
@@ -88,13 +89,18 @@ namespace Midias
         // ── 짝지은 기기 저장 (열쇠는 Windows 사용자 계정으로 잠금) ──
         static string PeerPath => Path.Combine(Kit.DataDir, "devices.json");
         static readonly byte[] Ent = Cr.U("Midias devices");
+#if LINUX
+        static byte[] Seal(byte[] k) => k; static byte[] Open(byte[] k) => k;      // 리눅스: 나만 읽을 수 있는 파일(600) · 폴더(700)
+#else
+        static byte[] Seal(byte[] k) => ProtectedData.Protect(k, Ent, DataProtectionScope.CurrentUser); static byte[] Open(byte[] k) => ProtectedData.Unprotect(k, Ent, DataProtectionScope.CurrentUser);
+#endif
         void Load()
         {
             try
             {
                 foreach (var o in MiniJson.Arr(Store.Read(PeerPath)) ?? new List<object>())
                 {
-                    byte[] key; try { key = ProtectedData.Unprotect(Convert.FromBase64String(MiniJson.Str(o, "key")), Ent, DataProtectionScope.CurrentUser); } catch { Kit.Log("기기 열쇠를 읽지 못함 (다른 계정에서 옮겨 온 설정)"); _sealed.Add(o); continue; }
+                    byte[] key; try { key = Open(Convert.FromBase64String(MiniJson.Str(o, "key"))); } catch { Kit.Log("기기 열쇠를 읽지 못함 (다른 계정에서 옮겨 온 설정)"); _sealed.Add(o); continue; }
                     var p = new Peer { Id = MiniJson.Str(o, "id"), Name = MiniJson.Str(o, "name"), Kind = MiniJson.Str(o, "kind") ?? "phone", Key = key, MayControl = MiniJson.Bool(o, true, "control"), MayOpen = MiniJson.Bool(o, true, "open"), OffsetMs = MiniJson.Num(o, 0, "offset"), GroupVol = (int)MiniJson.Num(o, 100, "gvol") };
                     if (DateTime.TryParse(MiniJson.Str(o, "seen"), null, System.Globalization.DateTimeStyles.RoundtripKind, out var d)) p.Seen = d;
                     foreach (var a in MiniJson.Arr(MiniJson.Get(o, "addrs")) ?? new List<object>()) if (a is string s) p.Addrs.Add(s);
@@ -108,7 +114,7 @@ namespace Midias
         {
             lock (_saving) try            // 여러 연결이 한꺼번에 저장하면 같은 임시 파일에서 부딪쳐 하나가 사라졌음
             {
-                List<object> l; lock (_lock) l = _peers.Select(p => (object)MiniJson.O("id", p.Id, "name", p.Name, "kind", p.Kind, "key", Convert.ToBase64String(ProtectedData.Protect(p.Key, Ent, DataProtectionScope.CurrentUser)), "addrs", p.Addrs.Cast<object>().ToList(), "control", p.MayControl, "open", p.MayOpen, "offset", p.OffsetMs, "gvol", p.GroupVol, "seen", p.Seen.ToString("o"))).Concat(_sealed.Where(o => _peers.All(p => p.Id != MiniJson.Str(o, "id")))).ToList();
+                List<object> l; lock (_lock) l = _peers.Select(p => (object)MiniJson.O("id", p.Id, "name", p.Name, "kind", p.Kind, "key", Convert.ToBase64String(Seal(p.Key)), "addrs", p.Addrs.Cast<object>().ToList(), "control", p.MayControl, "open", p.MayOpen, "offset", p.OffsetMs, "gvol", p.GroupVol, "seen", p.Seen.ToString("o"))).Concat(_sealed.Where(o => _peers.All(p => p.Id != MiniJson.Str(o, "id")))).ToList();
                 Store.Write(PeerPath, MiniJson.Write(l), true);
             }
             catch (Exception ex) { Kit.Log("기기 목록 저장 실패: " + ex.Message); }
@@ -149,6 +155,9 @@ namespace Midias
             StartDiscovery();
             NetworkChange.NetworkAddressChanged += OnNet;
             _timer = new Timer(_ => Tick(), null, 500, 3000);
+#if LINUX
+            int seen = 0; Changed += () => { int c = Links.Count; if (Interlocked.Exchange(ref seen, c) != c) Kick(); }; PairingChanged += Kick;
+#endif
             Kit.Log("연결점 시작: 포트 " + Port);
         }
         public void Dispose()
@@ -374,7 +383,7 @@ namespace Midias
         }
         static TcpClient Dial(KeyValuePair<string, int> a, int ms)
         {
-            var t = new TcpClient();
+            var t = new TcpClient(System.Net.Sockets.AddressFamily.InterNetwork);
             try
             {
                 var r = t.BeginConnect(a.Key, a.Value, null, null);
@@ -390,6 +399,7 @@ namespace Midias
             while (!_stop)
             {
                 TcpClient c; try { c = _tcp.AcceptTcpClient(); } catch { if (_stop) return; Thread.Sleep(100); continue; }
+                Knocked(c);      // 온 차례대로 여기서 세어야, 몰아친 연결들 뒤에 온 내 기기가 먼저 밀려나지 않고 스레드도 늘지 않음
                 new Thread(() => Serve(c)) { IsBackground = true, Name = "mn-serve" }.Start();   // 풀을 쓰면 말없이 매달린 연결들이 앱 전체를 느리게 함 (Knocked 가 24개까지만 남김)
             }
         }
@@ -417,7 +427,6 @@ namespace Midias
             bool mine = false;
             try
             {
-                Knocked(c);
                 c.ReceiveTimeout = 8000; var h = new byte[4]; Channel.ReadAll(c.GetStream(), h, 4);
                 if (h[0] == 'M' && h[1] == 'U' && h[2] == 'S' && h[3] == '1') { var ch = Wire.Accept(c, this); mine = true; Known(c); Adopt(ch); }
                 else if (Http != null) mine = Http(c, h);
@@ -500,6 +509,11 @@ namespace Midias
 
         // ── 끊긴 기기 다시 잇기 · 살아 있는지 확인 ──
         int _n;
+#if LINUX
+        /// <summary>할 일이 드물 때는 드물게 깨어남: 연결된 기기가 있거나 찾는 중이면 15초, 아무 기기도 없으면 2분 (연결 · 짝짓기가 바뀌면 바로)</summary>
+        void Rest() { if (Mono.Test) return; int k = PairingOpen || _n < 5 ? 1 : Links.Count > 0 || Peers.Any() ? 5 : 40; if (k > 1) { _n -= _n % k; _n += k - 1; } try { _timer.Change(k * 3000, k * 3000); } catch (ObjectDisposedException) { } }
+        public void Kick() { try { _timer?.Change(200, 3000); } catch (ObjectDisposedException) { } }
+#endif
         void Tick()
         {
             if (_stop) return;
@@ -516,6 +530,9 @@ namespace Midias
                 foreach (var p in Peers) if (LinkOf(p.Id) == null && !p.Trying && now >= p.NextTry && p.Addrs.Count > 0) ThreadPool.QueueUserWorkItem(_ => TryPeer(p));
             }
             catch (Exception ex) { Kit.Log("연결 관리 오류: " + ex.Message); }
+#if LINUX
+            Rest();
+#endif
         }
         public void Retry(string id) { var p = Find(id); if (p == null) return; p.Fails = 0; p.NextTry = 0; ThreadPool.QueueUserWorkItem(_ => TryPeer(p)); }
         void TryPeer(Peer p, string first = null)

@@ -33,15 +33,23 @@ namespace Midias
         static int _vol = -1; static bool _mute; static List<OutDev> _outs = new List<OutDev>();
         public static string MyName => Kit.Get("device.name", Mono.Test ? Mono.Env("MIDIAS_TEST_NAME") ?? "PC" : Environment.MachineName);
 
+#if LINUX
+        static IMedia OpenMedia() => new Mpris(Art);
+#else
+        static IMedia OpenMedia() => new Smtc(Art);
+#endif
         public static void Start(bool demo = false)
         {
             if (Running) return; Running = true;
             string id = Kit.Get("device.id"); if (id.Length != 16) Kit.Set("device.id", id = Cr.Hex(Cr.Rand(8)));
-            Media = Mono.Test || demo ? new FakeMedia(Art, Mono.Env("MIDIAS_TEST_MEDIA")) : (IMedia)new Smtc(Art); Media.Changed += Poke; Ext.Changed += Poke;
-            if (!Mono.Test) Devices.Duck.Restore();
+            Media = Mono.Test || demo ? new FakeMedia(Art, Mono.Env("MIDIAS_TEST_MEDIA")) : OpenMedia(); Media.Changed += Poke; Ext.Changed += Poke;
+            if (!Mono.Test) { Devices.Duck.Restore(); if (!demo) { _vol = Devices.Volume; _mute = Devices.Mute; } }
             Node = new Node(id, MyName) { Http = (c, h) => Midias.Http.Serve(c, h, () => Jam, Ext, k => Node.Known(k)), GuestToken = tid => Jam != null && tid == Wire.TokenId(Jam.Token) ? Jam.Token : null, Hello = () => MiniJson.O("t", "hi", "ver", Kit.Version) };
             Node.Message += OnMessage; Node.Changed += Fire; Node.Up += l => { if (!l.Guest) { l.Send(Local().ToJson()); Night.OnUp(l.Id); Jam?.Back(l); } else if (Jam != null) l.Send(Jam.Info()); }; Node.Down += OnDown; Node.PairedWith += w => Notice?.Invoke("연결했습니다", w.Name);
             _push = new System.Threading.Timer(_ => Push(), null, Timeout.Infinite, Timeout.Infinite); _slow = new System.Threading.Timer(_ => Slow(), null, 200, 2000);
+#if LINUX
+            if (!demo) { Devices.Changed += Kick; Media.Changed += () => { if (_rest && Busy) Kick(); }; }
+#endif
             _own = new OwnFollower(Media, Ext); if (demo) return; Sleeper.Restore(); Night.Load(); Node.Start(); TellPorts(); if (Node.Udp != null) new Thread(UdpLoop) { IsBackground = true, Name = "mn-udp", Priority = ThreadPriority.Highest }.Start();
         }
         public static void Stop()
@@ -73,7 +81,7 @@ namespace Midias
         static int RealVol { get { if (!Mono.Test) return Devices.Volume; try { return VolFile == null ? _vol : int.Parse(File.ReadAllText(VolFile)); } catch { return _vol; } } set { if (!Mono.Test) Devices.SetVolume(value); else if (VolFile != null) File.WriteAllText(VolFile, value.ToString()); } }
         /// <summary>지금의 볼륨. 창이 닫혀 있는 동안에는 _vol 을 가끔만 고치므로, 여기에서 더하고 빼려면 꼭 이것으로 (모르면 -1)</summary>
         internal static int VolGet() { int v = RealVol; if (v >= 0) _vol = v; return v; }
-        internal static void VolSet(int v) { _vol = Math.Max(0, Math.Min(100, v)); RealVol = _vol; Poke(); }
+        internal static void VolSet(int v) { _vol = Cap.Limit(Math.Max(0, Math.Min(100, v))); RealVol = _vol; Poke(); }
         internal static bool AnyPlaying() => Media != null && LocalPlays().Any(p => p.Playing);
         internal static void PauseAll() => LocalCmd(null, "pauseall", null);
         internal static OutDev OutNow => _outs.FirstOrDefault(o => o.On);
@@ -96,16 +104,16 @@ namespace Midias
                 else if (p.T.Yt == null) TrackMap.Fill(p.T);
                 r.Add(p);
             }
-            _extOf = ext; return r.OrderByDescending(p => p.Playing).ToList();
+            _extOf = ext; foreach (var p in r) Keep.Touch.Fill(p); return r.OrderByDescending(p => p.Playing).ToList();
         }
         /// <summary>MusiConnect 로 이 PC 의 소리를 나누는 동안 사람이 듣는 소리는 앱이 말하는 위치보다 버퍼만큼 뒤</summary>
         static Play Heard(Play p) => Jam?.Heard(p) ?? p;
         public static DevState Local() { var s = new DevState { Plays = LocalPlays().Select(Heard).ToList(), Vol = _vol, Mute = _mute, Outs = _outs, CanOut = _outs.Count > 1, SleepAt = Sleeper.At, Night = Sleeper.Id, Fading = Sleeper.Fading }; foreach (var f in DevState.Mine) s.Feats.Add(f); return s; }
-        static string _lastKey; static string KeyOf(DevState s) => string.Join(";", s.Plays.Select(p => p.Sid + p.T.Key + p.T.Art + p.T.Yt + p.Playing + p.Shuffle + p.Repeat + p.Like + p.HasQueue + p.T.Dur + p.Rate + p.Hold + string.Join("", p.Can.OrderBy(x => x)))) + s.Vol + s.Mute + string.Join(",", s.Outs.Select(o => o.Id + o.On)) + s.SleepAt + s.Night + s.Fading; static Dictionary<string, double[]> _lastPos = new Dictionary<string, double[]>(); static HashSet<string> _wasPlaying = new HashSet<string>();
+        static string _lastKey; static string KeyOf(DevState s) => string.Join(";", s.Plays.Select(p => p.Sid + p.T.Key + p.T.Art + p.T.Yt + p.Playing + p.Shuffle + p.Repeat + p.Like + p.HasQueue + p.T.Dur + p.Rate + p.Hold + string.Join("", p.Can.OrderBy(x => x)) + p.LoopA + "-" + p.LoopB)) + s.Vol + s.Mute + string.Join(",", s.Outs.Select(o => o.Id + o.On)) + s.SleepAt + s.Night + s.Fading; static Dictionary<string, double[]> _lastPos = new Dictionary<string, double[]>(); static HashSet<string> _wasPlaying = new HashSet<string>();
         static readonly object PushLock = new object();
         static void Push()
         {
-            if (!Running) return;
+            if (!Running) return; Keep.Touch.Look();
             try
             {
                 lock (PushLock)
@@ -121,14 +129,22 @@ namespace Midias
             catch (Exception ex) { Kit.Log("상태 알리기 오류: " + ex.Message); }
         }
         static int _n;
+#if LINUX
+        // 볼륨 · 장치는 소리 서버가 바뀌었다고 알려 줌 → 셀 것이 있을 때(취침 약속 · MusiConnect · 늘 듣는 볼륨 배우기)만 2초마다, 아니면 5분에 한 번
+        static volatile bool _rest; static bool Busy => Sleeper.At > 0 || Jam != null || Cap.Active || Loud.On && Media.Plays().Any(p => p.Playing);
+        internal static void Kick() { try { _slow?.Change(120, 2000); } catch (ObjectDisposedException) { } }
+        static void Slow() { Slow1(); if (Mono.Test || !Running) return; _rest = !Busy; try { _slow.Change(_rest ? 300000 : 2000, 2000); } catch (ObjectDisposedException) { } }
+        static void Slow1()
+#else
         static void Slow()
+#endif
         {
             if (!Running || Demo.On) return;
             try
             {
                 Sleeper.Tick(); if (Jam != null) Poke(); bool learn = Loud.On && Media.Plays().Any(p => p.Playing);
-                bool rules = _n % 5 != 0 && Rules.Any, care = Node.Links.Count > 0 || UiOpen || rules || learn; if (Mono.Test) { if (_n++ == 0) { _vol = 50; _outs = new List<OutDev> { new OutDev { Id = "a", Name = "스피커", On = true }, new OutDev { Id = "b", Name = "헤드폰", Kind = "head" } }; Poke(); } if (Loud.On) Loud.See(OutNow, _vol, _mute, learn); return; }
-                if (care || _n == 0) { int v = Devices.Volume; bool m = Devices.Mute; bool ch = v != _vol || m != _mute; _vol = v; _mute = m; if (_n % 5 == 0 || rules) { var o = Devices.Outputs(); if (string.Join(",", o.Select(x => x.Id + x.On)) != string.Join(",", _outs.Select(x => x.Id + x.On))) { Outs(o); ch = true; } } if (ch) Poke(); }
+                bool rules = _n % 5 != 0 && Rules.Any, care = Node.Links.Count > 0 || UiOpen || rules || learn || Cap.Active; if (Mono.Test) { int tc = Cap.Step(_n == 0 ? 50 : _vol); if (tc >= 0 && _n > 0) { RealVol = _vol = tc; Poke(); } if (_n++ == 0) { _vol = 50; _outs = new List<OutDev> { new OutDev { Id = "a", Name = "스피커", On = true }, new OutDev { Id = "b", Name = "헤드폰", Kind = "head" } }; Poke(); } if (Loud.On) Loud.See(OutNow, _vol, _mute, learn); return; }
+                if (care || _n == 0) { int v = Devices.Volume; bool m = Devices.Mute; bool ch = v != _vol || m != _mute; _vol = v; _mute = m; int cap = Cap.Step(v); if (cap >= 0) { Devices.SetVolume(_vol = cap); ch = true; } if (_n % 5 == 0 || rules || Path.DirectorySeparatorChar == '/') { var o = Devices.Outputs(); if (string.Join(",", o.Select(x => x.Id + x.On)) != string.Join(",", _outs.Select(x => x.Id + x.On))) { Outs(o); ch = true; } } if (ch) Poke(); }
                 if (Loud.On) Loud.See(OutNow, _vol, _mute, learn);      // 방금 읽은 볼륨과 장치로 (창이 닫혀 있으면 옛 값을 '늘 듣는 볼륨' 으로 배우던 것)
                 if (Jam == null && _n % 5 == 0) Devices.Duck.Restore(); _n++;
             }
@@ -166,6 +182,8 @@ namespace Midias
             if (dev == Node.Me.Id) return await Task.Run(() => LocalCmd(sid, c, v) ? Outcome.Good : Outcome.Bad("no")).ConfigureAwait(false);
             var l = Node.LinkOf(dev); if (l == null) return Outcome.Bad("offline"); var r = await Ask(l, MiniJson.O("t", "cmd", "sid", sid, "c", c, "v", v), 8000).ConfigureAwait(false); return r == null ? Outcome.Bad("timeout") : MiniJson.Bool(r, false, "ok") ? Outcome.Good : Outcome.Bad(MiniJson.Str(r, "err"));
         }
+        /// <summary>이 기기의 재생에 바로 (곡 손질이 씀)</summary>
+        internal static bool Here(string sid, string c, object v) => LocalCmd(sid, c, v);
         static bool LocalCmd(string sid, string c, object v)
         {
             double N(double d = 0) => v is double x ? x : v is int i ? i : d; bool B() => v is bool b && b;
@@ -176,10 +194,12 @@ namespace Midias
                 case "out": if (Mono.Test) { Outs(_outs.Select(o => new OutDev { Id = o.Id, Name = o.Name, Kind = o.Kind, On = o.Id == v as string }).ToList()); var o1 = OutNow; if (o1 != null) Audio.FileSink.TestOut = (o1.Kind == "head" ? "bt" : o1.Kind) + "|" + o1.Name; Poke(); return true; } bool ok = Devices.SetDefault(v as string); if (ok) { Outs(Devices.Outputs()); Poke(); } return ok;
                 case "sleep": Sleeper.Set(N()); Poke(); return true;
                 case "night": { bool g = Night.Got(v); Poke(); return g; }
+                case "cap": if (v is Dictionary<string, object> cj) { Kit.Set("cap.on", MiniJson.Bool(cj, false, "on")); if (MiniJson.Get(cj, "vol") != null) Kit.Set("cap.vol", Track.Num(cj, "vol", 5, 100)); if (MiniJson.Get(cj, "h1") != null) Kit.Set("cap.h1", Track.Num(cj, "h1", 0, 23)); if (MiniJson.Get(cj, "h2") != null) Kit.Set("cap.h2", Track.Num(cj, "h2", 0, 23)); return true; } return false;
                 case "pauseall": foreach (var p in LocalPlays().Where(p => p.Playing)) LocalCmd(p.Sid, "pause", null); return true;
             }
             var plays = LocalPlays(); if (string.IsNullOrEmpty(sid)) sid = (c == "play" ? plays.FirstOrDefault() : plays.FirstOrDefault(p => p.Playing) ?? plays.FirstOrDefault())?.Sid; if (sid == null) return false;
             if (c == "toggle") { var p = plays.FirstOrDefault(x => x.Sid == sid); if (p == null) return false; c = p.Playing ? "pause" : "play"; }
+            if (c == "loop") return Keep.Touch.Loop(plays.FirstOrDefault(x => x.Sid == sid), MiniJson.Num(v, 0, "a"), MiniJson.Num(v, 0, "b"));
             var f = Jam?.Files; if (sid == "musiconnect") { if (f == null) return false; switch (c) { case "play": f.Play(true); break; case "pause": f.Play(false); break; case "next": f.Next(); break; case "prev": f.Prev(); break; case "seek": f.Seek(N()); break; case "shuffle": f.Shuffle = B(); break; case "repeat": f.Repeat = v as string ?? "off"; break; case "item": if (!f.Jump(v as string)) return false; break; default: return false; } Poke(); return true; }
             _extOf.TryGetValue(sid, out string key); if (key != null && (c == "like" || c == "item" || c == "seek")) return Ext.Cmd(key, c, v);
             return Media.Cmd(sid, c, c == "seek" ? (object)N() : v);
@@ -229,9 +249,10 @@ namespace Midias
             void Res(bool ok, string err = null) => l.Send(MiniJson.O("t", "res", "id", MiniJson.Num(m, 0, "id"), "ok", ok, "err", err));
             switch (t)
             {
-                case "state": { var st = DevState.From(m); foreach (var sp in st.Plays) if (sp.Playing && !sp.Hold && l.Rtt > 0) sp.Pos += Math.Min(l.Rtt, 1000) / 2000 * sp.Rate; l.State = st; l.HasState = true; foreach (var kp in l.State.Plays) TrackMap.See(kp.T); History.See(l.Id, l.Name, l.State.Main); if (MiniJson.Bool(m, false, "started") && Kit.GetBool("auto.single", false)) LocalCmd(null, "pauseall", null); Fire(); break; }
+                case "state": { var st = DevState.From(m); foreach (var sp in st.Plays) if (sp.Playing && !sp.Hold && l.Rtt > 0) sp.Pos += Math.Min(l.Rtt, 1000) / 2000 * sp.Rate; l.State = st; l.HasState = true; Keep.Greet(l); foreach (var kp in l.State.Plays) TrackMap.See(kp.T); History.See(l.Id, l.Name, l.State.Main); if (MiniJson.Bool(m, false, "started") && Kit.GetBool("auto.single", false)) LocalCmd(null, "pauseall", null); Fire(); break; }
                 case "art?": { var h = Track.Hash(MiniJson.Str(m, "h")); var b = Art.Get(h) ?? Media.Art(h); if (b != null) l.Send(MiniJson.O("t", "art", "h", h), b); break; }
                 case "art": { var h = Track.Hash(MiniJson.Str(m, "h")); if (h != null && bin != null && bin.Length < 1 << 20 && Cr.Hex(Cr.Sha(bin), 8) == h) { Art.Keep(h, bin); Fire(); } break; }
+                case "keep": if (l.Peer.MayControl) Keep.Got(l, m); break;
                 case "now?": l.Send(MiniJson.O("t", "res", "id", MiniJson.Num(m, 0, "id"), "ok", true, "state", Local().ToJson())); break;
                 case "today?": Task.Run(() => l.Send(l.Peer.MayControl ? Today.Mine(MiniJson.Num(m, 0, "id")) : MiniJson.O("t", "res", "id", MiniJson.Num(m, 0, "id"), "ok", false, "err", "denied"))); break;
                 case "queue?": l.Send(MiniJson.O("t", "res", "id", MiniJson.Num(m, 0, "id"), "ok", true, "items", Near(LocalQueue(MiniJson.Str(m, "sid"))).Select(q => (object)q.ToJson()).ToList())); break;

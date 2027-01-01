@@ -35,7 +35,7 @@ import java.util.Locale
 @Composable
 fun TopRow(tick: Int) {
     val l = LocalLook.current; var box by remember { mutableStateOf(false) }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { NowBtn(t("자기 전", "Bedtime"), icon = Icons.Outlined.Bedtime) { box = true }; NowBtn(t("오늘의 줄", "Today's line"), icon = Icons.Outlined.History) { Ui.tab = "today" } }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { NowBtn(t("자기 전", "Bedtime"), icon = Icons.Outlined.Bedtime) { box = true }; NowBtn(t("오늘의 줄", "Today's line"), icon = Icons.Outlined.History) { Ui.tab = "today" }; NowBtn(t("갈피", "Bookmarks"), icon = Icons.Outlined.BookmarkBorder) { Ui.tab = "marks" }; HushBtn(tick) }
     val g = tick.let { Night.g }; if (g != null) NowBox(pad = 14.dp) {
         Night.parts(g).forEach { (s, bad) -> Text(s, color = if (bad) l.warn else l.text, fontSize = 15.sp, lineHeight = 21.sp) }; Spacer(Modifier.height(8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { if (g.done) NowBtn(t("확인", "OK")) { Night.cancel() } else { NowBtn(t("10분 더", "10 more minutes")) { Night.more(10.0) }; NowBtn(t("끄기", "Turn off"), kind = Kind.QUIET) { Night.cancel() } } }

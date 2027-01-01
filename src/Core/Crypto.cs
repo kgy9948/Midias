@@ -46,6 +46,31 @@ namespace Midias
         public static int Code() { while (true) { var b = Rand(4); uint v = BitConverter.ToUInt32(b, 0); if (v < 4294000000u) return (int)(v % 1000000); } }
     }
 
+#if LINUX
+    /// <summary>한 번만 쓰는 P-256 열쇠 (리눅스: .NET 의 OpenSSL). 공개 값 = X||Y, 비밀 = SHA256(공유 점의 X)</summary>
+    public sealed class Ecdh : IDisposable
+    {
+        readonly ECDiffieHellman _k = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256); public readonly byte[] Pub;
+        public Ecdh() { var q = _k.ExportParameters(false).Q; Pub = new byte[64]; q.X.CopyTo(Pub, 32 - q.X.Length); q.Y.CopyTo(Pub, 64 - q.Y.Length); }
+        public byte[] Derive(byte[] other)
+        {
+            if (other == null || other.Length != 64) throw new CryptographicException("bad key");
+            using var o = ECDiffieHellman.Create(new ECParameters { Curve = ECCurve.NamedCurves.nistP256, Q = new ECPoint { X = other[..32], Y = other[32..] } }); return _k.DeriveKeyFromHash(o.PublicKey, HashAlgorithmName.SHA256);   // OpenSSL 이 곡선 위의 점인지 검사
+        }
+        public void Dispose() => _k.Dispose();
+    }
+    /// <summary>AES-256-GCM. 한 객체를 여러 스레드가 쓰면 lock 으로 감쌀 것</summary>
+    public sealed class Gcm : IDisposable
+    {
+        readonly AesGcm _g; public Gcm(byte[] key) { _g = new AesGcm(key, 16); }
+        public void Encrypt(byte[] nonce, byte[] pt, int ptOff, int len, byte[] aad, int aadOff, int aadLen, byte[] outp, int outOff) => _g.Encrypt(nonce, pt.AsSpan(ptOff, len), outp.AsSpan(outOff, len), outp.AsSpan(outOff + len, 16), aadLen > 0 ? aad.AsSpan(aadOff, aadLen) : default);
+        public bool Decrypt(byte[] nonce, byte[] ct, int ctOff, int ctLen, byte[] aad, int aadOff, int aadLen, byte[] pt, int ptOff)
+        {
+            int len = ctLen - 16; if (len < 0) return false; try { _g.Decrypt(nonce, ct.AsSpan(ctOff, len), ct.AsSpan(ctOff + len, 16), pt.AsSpan(ptOff, len), aadLen > 0 ? aad.AsSpan(aadOff, aadLen) : default); return true; } catch (CryptographicException) { return false; }
+        }
+        public void Dispose() => _g.Dispose();
+    }
+#else
     /// <summary>한 번만 쓰는 P-256 열쇠. 공개 값 = X||Y (64바이트), 비밀 = SHA256(공유 점의 X)</summary>
     public sealed class Ecdh : IDisposable
     {
@@ -130,4 +155,5 @@ namespace Midias
         }
         public void Dispose() { if (_key != IntPtr.Zero) { BCryptDestroyKey(_key); _key = IntPtr.Zero; } }
     }
+#endif
 }

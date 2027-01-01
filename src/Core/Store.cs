@@ -11,7 +11,11 @@ namespace Midias
 {
     public static class Store
     {
+#if LINUX
+        static bool MoveFileEx(string from, string to, int flags) { File.SetUnixFileMode(from, UnixFileMode.UserRead | UnixFileMode.UserWrite); File.Move(from, to, true); return true; }
+#else
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool MoveFileEx(string from, string to, int flags);
+#endif
         /// <summary>다 쓴 뒤 한 번에 바꿔 넣음. keep: 바꾸기 전의 것을 .bak 으로 남김</summary>
         public static void Write(string path, string text, bool keep = false)
         {

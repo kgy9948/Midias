@@ -61,6 +61,8 @@ fun SettingsScreen() {
                 Flag("history", true, t("들은 곡을 이 기기에 남기기", "Keep a history on this device"), t("'오늘의 줄' 에 씁니다. 연결한 내 기기가 물어볼 때만 오늘 것을 보여 주고, 다른 곳으로 보내지 않습니다.", "Used for “Today's line”. Only your paired devices can ask for the last day; it goes nowhere else.")); var gone by remember { mutableStateOf(false) }; if (!gone) NowBtn(t("기록 지우기", "Clear history"), kind = Kind.QUIET) { History.clear(); gone = true }
                 Flag("vol.memory", true, t("이어 들을 때 여기서 늘 듣던 소리로", "Use your usual volume when music moves here"), t("같은 볼륨으로 1분 넘게 들으면 스피커 · 이어폰마다, 밤(22시~7시)은 따로 기억합니다. 크게 할 때는 천천히 올립니다.", "Listening at one volume for over a minute saves it for that output; nights (22:00–7:00) are kept separately. Raising is gradual.")); if (Kv.tick.let { Loud.count() } > 0) NowBtn(t("기억한 볼륨 지우기", "Forget the volumes"), kind = Kind.QUIET) { Loud.clear() }
             },
+            Pane(t("밤 소리 한도", "Night volume limit")) { CapPane() },
+            Pane(t("손질한 곡", "Touched-up songs")) { SongsPane() },
             Pane("MusiConnect") {
                 Flag("mc.auto", true, t("연결한 기기가 부르면 묻지 않고 함께 재생", "Join paired devices without asking")); Flag("mc.quiet", true, t("이 기기의 소리를 보낼 때 여기는 가장 작게", "Lowest volume here while sending this device's sound")); Flag("mc.suggest", true, t("손님이 곡을 신청할 수 있게", "Guests may request songs")); H(t("보내는 음질", "Quality when sending"))
                 NowChips(listOf("128" to "Opus 128", "192" to "Opus 192", "320" to "Opus 320", "pcm" to t("원음", "PCM")), if (Kv.str("mc.codec", "opus") == "pcm") "pcm" else Kv.int("mc.kbps", 192).toString()) { if (it == "pcm") Kv.set("mc.codec", "pcm") else { Kv.set("mc.codec", "opus"); Kv.set("mc.kbps", it.toInt()) } }

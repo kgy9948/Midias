@@ -64,7 +64,7 @@ private fun PlayerCard(d: Dev, p: Play, tick: Int) = NowBox(pad = 14.dp) {
     val left = if (d.s.sleepAt != 0L && d.s.sleepAt - Mono.now > 0) ceil((d.s.sleepAt - Mono.now) / 60e9).toInt() else 0
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(Ui.icon(d.kind), null, Modifier.size(18.dp), tint = l.sub); Spacer(Modifier.width(7.dp))
-        Column(Modifier.weight(1f)) { Text(d.name, color = l.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis); Small(listOfNotNull(p.appName, d.s.out?.name?.ifEmpty { null }, p.quality, if (left > 0) t("${left}분 뒤 멈춤", "stops in $left min") else null).joinToString(" · "), lines = 1) }
+        Column(Modifier.weight(1f)) { Text(d.name, color = l.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis); Small(listOfNotNull(p.appName, d.s.out?.name?.ifEmpty { null }, p.quality, if (p.loopB > 0) t("${Ui.time(p.loopA)}~${Ui.time(p.loopB)} 되풀이", "repeating ${Ui.time(p.loopA)}–${Ui.time(p.loopB)}") else null, if (left > 0) t("${left}분 뒤 멈춤", "stops in $left min") else null).joinToString(" · "), lines = 1) }
         Box { RoundBtn(Icons.Outlined.MoreVert, t("더 보기", "More")) { menu = true }; CardMenu(menu, { menu = false }, d, p) { sheet = it } }
     }
     Row(verticalAlignment = Alignment.CenterVertically) { Art(d.id, p.t.art, 72.dp); Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { Text(p.t.title, color = l.text, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis); Small(listOf(p.t.artist, p.t.album).filter { it.isNotBlank() }.joinToString(" · "), lines = 1) } }
@@ -81,7 +81,7 @@ private fun PlayerCard(d: Dev, p: Play, tick: Int) = NowBox(pad = 14.dp) {
     }
     if (d.s.vol >= 0) Row(verticalAlignment = Alignment.CenterVertically) { RoundBtn(if (d.s.mute) Icons.AutoMirrored.Outlined.VolumeOff else Icons.AutoMirrored.Outlined.VolumeUp, if (d.s.mute) t("소리 켜기", "Unmute") else t("음소거", "Mute")) { Hub.tap(d.id, null, "mute", !d.s.mute) }; Bar(d.s.vol / 100f, t("볼륨", "Volume"), true, Modifier.weight(1f)) { Hub.tap(d.id, null, "vol", Math.round(it * 100)) } }
     if (!d.me) NowBtn(t("여기서 이어 듣기", "Continue here"), Modifier.fillMaxWidth(), Kind.FILL) { move(d.id, p.sid, Hub.devs().first()) } else NowBtn(t("다른 기기로 넘기기", "Send to another device"), Modifier.fillMaxWidth()) { sheet = "to" }
-    when (sheet) { "night" -> NightDialog { sheet = null }; "queue" -> QueueDialog(d, p) { sheet = null }; "address" -> AddressDialog(p.t) { sheet = null }; "to" -> TargetDialog(d, p) { sheet = null } }
+    when (sheet) { "night" -> NightDialog { sheet = null }; "song" -> SongDialog(d, p) { sheet = null }; "loop" -> LoopDialog(d, p) { sheet = null }; "mark" -> MarkDialog(d, p) { sheet = null }; "queue" -> QueueDialog(d, p) { sheet = null }; "address" -> AddressDialog(p.t) { sheet = null }; "to" -> TargetDialog(d, p) { sheet = null } }
 }
 
 @Composable
@@ -93,6 +93,7 @@ private fun CardMenu(open: Boolean, close: () -> Unit, d: Dev, p: Play, sheet: (
         "out" -> { d.s.outs.forEach { o -> item((if (o.on) "✓ " else "") + o.name, d.s.canOut) { Hub.tap(d.id, null, "out", o.id) } }; if (!d.s.canOut && d.kind != "pc") item(t("고르는 화면 열기", "Open the output chooser")) { Hub.tap(d.id, null, "out", "panel") } }
         else -> {
             item(t("다른 기기에서 이어 듣기", "Continue on another device")) { sheet("to") }; if (p.hasQueue) item(t("대기열", "Queue")) { sheet("queue") }; item(t("취침 타이머", "Sleep timer"), stay = true) { sub = "sleep" }; if (d.s.outs.isNotEmpty()) item(t("소리 낼 장치", "Output device"), stay = true) { sub = "out" }
+            item(t("갈피 꽂기", "Bookmark this spot")) { sheet("mark") }; item(t("곡 손질", "Song touch-up")) { sheet("song") }; if (d.me || "loop" in d.s.feats) item(t("구간 되풀이", "Repeat a part"), "seek" in p.can) { sheet("loop") }
             p.extra.forEach { (id, n) -> item(n) { Hub.tap(d.id, p.sid, "extra", id) } }; item(t("곡 주소 직접 넣기", "Set the song link")) { sheet("address") }; item(t("여러 기기에서 함께 (MusiConnect)", "Play together (MusiConnect)")) { Ui.tab = "connect" }
         }
     }

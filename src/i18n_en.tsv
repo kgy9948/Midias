@@ -594,3 +594,70 @@ connect clicks on|off | watch [off] [--mic <기기>]	connect clicks on|off | wat
 맨 위로	Move to top
 저장했습니다.	Saved.
 파일로 저장하지 못했습니다. 그 파일이 다른 프로그램에 열려 있거나 쓸 수 없는 폴더입니다.	Couldn't save the file. It may be open in another program, or the folder can't be written to.
+나오면 건너뜀	Skipped when it comes up
+{0}부터	From {0}
+{0}에서 다음 곡	Next song at {0}
+모두 멈춤	Pause everything
+멈추지 못했습니다.	Nothing could be paused.
+{0}곳에서 나오던 음악을 멈췄습니다. 같은 자리에서 다시 재생할 수 있습니다.	Paused the music in {0} place(s). You can go on from the same spot.
+멈춘 음악 다시 재생	Play them again
+그사이 곡이 바뀌었거나 기기가 꺼져 다시 재생할 것이 없습니다.	The songs have changed or the devices are off, so there is nothing to play again.
+{0}곳에서 다시 재생합니다.	Playing again in {0} place(s).
+지금 자리	Right here
+곡 손질	Song touch-up
+이 곡이 나올 때마다	Whenever this song plays
+여기부터 시작	Start here
+여기에서 다음 곡	Next song here
+이 곡은 나오면 건너뛰기	Skip this song when it comes up
+비워 두면 원래대로입니다. 어떤 앱에서 나오든 적용되고, 연결한 기기에도 함께 적용됩니다. 앞부분을 듣고 싶으면 재생 위치를 앞으로 옮기면 그대로 들립니다.	Leave a box empty to keep the song as it is. This works in any app and on your paired devices too. To hear the beginning after all, just move the position back.
+길이가 다른 음원에 해 둔 손질이 있습니다. 여기서 저장하면 이 음원의 것으로 바뀝니다.	There is a touch-up for a version with a different length. Saving here replaces it with one for this version.
+손질 지우기	Remove touch-up
+시각은 1:05 처럼 적어 주세요.	Write times like 1:05.
+끝은 시작보다 1초 넘게 뒤여야 합니다.	The end must be more than a second after the start.
+이 곡은 {0} 까지입니다.	This song ends at {0}.
+제목을 모르는 곡은 손질할 수 없습니다.	A song without a title can't be touched up.
+손질을 지웠습니다.	Touch-up removed.
+구간 되풀이	Repeat a part
+{0} 에서 고른 구간만 계속 재생합니다. 곡이 바뀌거나 구간 밖으로 멀리 옮기면 저절로 꺼집니다.	Plays only the chosen part on {0}, over and over. It ends by itself when the song changes or you move well outside the part.
+구간	Part
+처음	From
+끝	To
+스트리밍 앱은 자리를 옮길 때마다 다시 불러오느라 되풀이되는 사이가 조금 뜰 수 있습니다.	Streaming apps may need a moment to load at each jump, so there can be a short pause between rounds.
+되풀이	Repeat
+되풀이 끄기	Stop repeating
+{0} 의 {1} 에 갈피를 꽂습니다. 메모는 비워 두어도 됩니다.	Bookmark {0} at {1}. The note is optional.
+제목도 주소도 모르는 곡에는 꽂을 수 없습니다.	A song without a title or link can't be bookmarked.
+갈피를 꽂았습니다. '들은 기록' 에서 이어 들을 수 있습니다.	Bookmarked. Go on from it on the History page.
+갈피	Bookmarks
+재생 카드의 더 보기(⋯)에서 듣던 자리에 갈피를 꽂아 두면 여기에 모입니다	Bookmark the spot you're at from a player card's ⋯ menu and it shows up here
+꽂아 둔 자리부터 어느 기기에서든 이어 듣습니다	Go on from a marked spot on any device
+자리	Spot
+메모	Note
+꽂은 기기	Marked on
+날짜	Date
+메모 고치기…	Edit note…
+빼기	Remove
+이 갈피의 메모	Note for this bookmark
+밤 소리 한도	Night volume limit
+정한 시간에는 이 PC 의 볼륨이 한도를 넘지 않게	Keep this PC's volume under a limit during set hours
+시간	Hours
+가장 큰 볼륨	Highest volume
+시간이 되면 서서히 낮추고, 다른 기기나 단축키로 올려도 한도까지만 올라갑니다. 한도보다 작은 볼륨은 그대로 둡니다.	When the time comes the volume goes down gradually, and other devices or shortcuts can raise it only up to the limit. Lower volumes are left alone.
+손질한 곡	Touched-up songs
+노래 앞의 긴 인사말이나 끝의 침묵, 듣고 싶지 않은 곡을 한 번 정해 두면 다음부터 알아서 건너뜁니다. 재생 카드의 더 보기(⋯)에서 '곡 손질' 을 고르세요.	Mark a long spoken intro, silence at the end or a song you never want to hear once, and Midias skips it from then on. Choose “Song touch-up” from a player card's ⋯ menu.
+손질 지우기: {0}	Remove touch-up: {0}
+그 밖에 {0}곡	And {0} more
+소리 서버(PipeWire 또는 PulseAudio)를 찾지 못해 이 컴퓨터의 소리를 나눌 수 없습니다. 음악 파일은 나눌 수 있습니다.	No sound server (PipeWire or PulseAudio) was found, so this computer's sound can't be shared. Music files can.
+그 기기의 Midias 를 먼저 업데이트해 주세요.	Update Midias on that device first.
+손질	Touch-up
+손질하지 않은 곡	No touch-up for this song
+밤 소리 한도를 쓰지 않습니다.	The night volume limit is off.
+{0}시~{1}시에는 볼륨 {2} 까지	{0}:00–{1}:00: volume up to {2}
+모든 기기 멈추기 · 멈춘 것만 다시 재생	Pause every device · play those again
+곡 손질: 시작 · 끝 자리, 건너뛰기	Song touch-up: start, end, skip
+손질한 곡 · 갈피 꽂기 · 갈피에서 이어 듣기	Touched-up songs · bookmark · go on from one
+갈피 꽂기…	Bookmark this spot…
+곡 손질…	Song touch-up…
+구간 되풀이…	Repeat a part…
+구간 되풀이 (그 기기의 Midias 업데이트 필요)	Repeat a part (update Midias on that device)
+{0}~{1} 되풀이	repeating {0}–{1}

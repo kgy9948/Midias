@@ -17,7 +17,7 @@ namespace Midias
         /// <summary>'지금 재생' 머리글 아래 줄. 걸어 둔 약속 · 지난 결과 · 규칙이 옮긴 것이 있으면 그 이야기를 보여 줌</summary>
         Control TopRow()
         {
-            var col = L.Stack(); col.Margin = new Padding(0, 0, 0, T.Dpi(10)); var ni = new TButton("자기 전…", BtnKind.Normal, Ui.Moon); ni.Click += (s, e) => NightBox(); var td = new TButton("오늘의 줄", BtnKind.Normal, "\uE81C"); td.Click += (s, e) => ShowPage("history"); col.Controls.Add(L.Row(ni, td));
+            var col = L.Stack(); col.Margin = new Padding(0, 0, 0, T.Dpi(10)); var ni = new TButton("자기 전…", BtnKind.Normal, Ui.Moon); ni.Click += (s, e) => NightBox(); var td = new TButton("오늘의 줄", BtnKind.Normal, "\uE81C"); td.Click += (s, e) => ShowPage("history"); var hu = HushButton(); col.Controls.Add(hu == null ? L.Row(ni, td) : L.Row(ni, td, hu));
             var g = Night.G; if (g != null)
             {
                 int i = 0; foreach (var x in Night.Parts(g)) { var say = L.Text(x.Key, false, 620); say.UseMnemonic = false; say.Margin = new Padding(T.Dpi(2), T.Dpi(i == 0 ? 8 : 1), 0, 0); say.Tag = "night" + i++; if (x.Value) say.ForeColor = T.Cur.Warn; col.Controls.Add(say); }
@@ -27,7 +27,7 @@ namespace Midias
             var m = Rules.Fresh; if (m != null) { var why = L.Text(m.Why, false, 520); why.UseMnemonic = false; var un = new TButton("되돌리기"); un.Click += async (s, e) => { un.Enabled = false; var r = await Rules.Undo(); if (!IsDisposed) Say(r.Ok ? "되돌렸습니다." : Cmds.Why(r.Code)); }; var rw = L.Row(why, un); rw.Margin = new Padding(0, T.Dpi(6), 0, 0); col.Controls.Add(rw); }
             return col;
         }
-        static string TopShape() { var g = Night.G; return (g == null ? "" : g.Id + g.Done + string.Join(",", g.L.Select(w => w.State))) + "|" + Rules.Fresh?.At; }
+        static string TopShape() { var g = Night.G; return (g == null ? "" : g.Id + g.Done + string.Join(",", g.L.Select(w => w.State))) + "|" + Rules.Fresh?.At + "|" + KeepShape(); }
         static void TopTick(Control top) { var g = Night.G; if (g == null || top == null) return; var l = Night.Parts(g); foreach (Control c in top.Controls) if (c.Tag is string t && t.StartsWith("night")) { int i = int.Parse(t.Substring(5)); if (i < l.Count && c.Text != l[i].Key) c.Text = l[i].Key; } }
         static readonly int[] Mins = { 10, 20, 30, 45, 60, 90 }, Fades = { 0, 60, 180, 600 };
         void NightBox()

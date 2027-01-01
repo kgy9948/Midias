@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 리눅스 판 (x64 · arm64). 기기 사이의 통신 · 이어 듣기 · MusiConnect 의 계산은 ../src 와 같은 파일, 재생 정보(MPRIS) · 소리(PulseAudio/PipeWire) · 화면은 여기. 만들기: bash NowKit/Linux/build.sh Midias -->
+  <PropertyGroup><NowApp>Midias</NowApp><NowCmd>midias</NowCmd><NowWin>../Midias.csproj</NowWin><NowNotices>THIRD-PARTY.txt</NowNotices></PropertyGroup>
+  <Import Project="Kit/NowKit.props" />
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../src/App/*.cs;../src/Core/*.cs;../src/Media/*.cs;../src/Sync/*.cs;../src/Audio/Virtual.cs" Exclude="../src/App/Program.cs;../src/App/Sys.cs;../src/Media/Smtc.cs" LinkBase="Shared" />
+    <EmbeddedResource Include="../src/i18n_en.tsv" LogicalName="i18n_en.tsv" />
+    <EmbeddedResource Include="../src/web/listen.html" LogicalName="web.listen.html" />
+    <EmbeddedResource Include="../extension/**" Exclude="../extension/token.json" LogicalName="ext/%(Filename)%(Extension)" />
+    <PackageReference Include="Concentus" Version="2.2.2" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
+</Project>

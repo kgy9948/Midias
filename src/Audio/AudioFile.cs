@@ -1,4 +1,4 @@
-// 이 PC 의 음악 파일 읽기: 푸는 일은 Windows 에 들어 있는 Media Foundation (mp3 · m4a/aac · flac · wav · wma, 코덱이 있으면 opus · ogg)
+// 이 PC 의 음악 파일 읽기: 푸는 일은 Windows 에 들어 있는 Media Foundation (mp3 · m4a/aac · flac · wav · wma, 코덱이 있으면 ogg vorbis). opus 는 OpusFile.cs
 // 어떤 파일이든 48 kHz 스테레오 float 로 돌려줌
 using System;
 using System.Collections.Generic;
@@ -57,8 +57,9 @@ namespace Midias.Audio
 
         public AudioFile(string path)
         {
-            if (!_up) { Com.Check(MFStartup(0x20070, 1)); _up = true; } _path = path; _ext = Path.GetExtension(path).ToLowerInvariant();
-            try { Com.Check(MFCreateSourceReaderFromURL(path, IntPtr.Zero, out _r)); Ready(); if (_r.GetPresentationAttribute(Src, ref DurK, out var d) >= 0) Dur = (long)d.p / 1e7; if (_ext == ".mp3" && FrameMap.Untold(path)) { Map(); if (_map != null) Dur = _map.Dur; } }
+            _path = path; _ext = Path.GetExtension(path).ToLowerInvariant(); if (_ext == ".opus" || _ext == ".ogg") { _op = OpusFile.Open(path); if (_op != null) { Rate = 48000; Ch = 2; Dur = _op.Dur; return; } }
+            if (!_up) { Com.Check(MFStartup(0x20070, 1)); _up = true; }
+            try { Com.Check(MFCreateSourceReaderFromURL(path, IntPtr.Zero, out _r)); Ready(); if (_r.GetPresentationAttribute(Src, ref DurK, out var d) >= 0) Dur = (long)d.p / 1e7; if (_ext == ".mp3" && FrameMap.Untold(path)) { Map(); if (_map != null) Dur = _map.Dur; } if (Padded.Of(path, _ext, out _lead, out double real) && Math.Abs(real + _lead - Dur) < .3) { Dur = real; _left = (long)Math.Round(real * Rate); _skipTo = _lead; } }
             catch { Dispose(); throw; }                                                                                          // 열다 만 파일을 붙잡고 있지 않게
         }
         void Ready()
@@ -67,7 +68,7 @@ namespace Midias.Audio
             Com.Check(MFCreateMediaType(out var t)); try { t.SetGUID(ref Major, ref AudioT); t.SetGUID(ref Sub, ref FloatT); Com.Check(_r.SetCurrentMediaType(First, IntPtr.Zero, t)); } finally { Com.Free(t); } Format();
         }
         // 정확한 자리 찾기 (Seekable.cs). 처음 자리를 옮길 때 한 번만 살펴봄
-        readonly string _path, _ext; bool _looked; FrameMap _map; double[] _starts; double _base, _true = -1; Spliced _in;      // _starts: 넣은 자리표의 초 (그 자리를 부를 때만 정확함) · _true: 다음에 올 첫 소리의 진짜 자리
+        readonly string _path, _ext; readonly OpusFile _op; bool _looked; FrameMap _map; double[] _starts; double _base, _true = -1; Spliced _in;      // _starts: 넣은 자리표의 초 (그 자리를 부를 때만 정확함) · _true: 다음에 올 첫 소리의 진짜 자리
         void Map() { _looked = true; try { _map = FrameMap.Mp3(_path); } catch (Exception ex) { Kit.Log("자리표 만들기 실패: " + ex.Message); } }
         void Reopen(byte[] head, long from)
         {
@@ -82,21 +83,25 @@ namespace Midias.Audio
         }
         public void Seek(double sec)
         {
-            sec = Math.Max(0, sec); bool set = false;
+            sec = Math.Max(0, sec); bool set = false; if (_op != null) { _op.Seek(sec); _q.Clear(); _qi = 0; Eof = false; return; }
+            if (_left >= 0) { _left = Math.Max(0, (long)Math.Round((Dur - sec) * Rate)); sec += _lead; }
             try
             {
                 if (!_looked && _ext == ".flac") { _looked = true; if (FrameMap.Flac(_path, out var h, out long from, out _starts)) { Reopen(h, from); Com.Check(_r.ReadSample(First, 0, out _, out _, out _, out var s0)); Com.Free(s0); } }      // 한 번 읽은 뒤에야 자리표를 씀
                 else if (!_looked && _ext == ".mp3") Map();
-                if (_map != null) { long k = Math.Max(0, Math.Min(_map.Off.Length - 1, (long)(sec * _map.Rate / _map.Samples) - 12)); _base = 0; Reopen(new byte[0], _map.Off[k]); _base = k * (double)_map.Samples / _map.Rate; set = true; }      // 앞 프레임에 걸친 소리가 있어 조금 앞에서부터
+                if (_map != null) { if (_left >= 0) sec = Math.Max(0, sec - 623.0 / Rate);      // 도중부터 풀 때는 머리 프레임이 없어 처음에 내놓는 빈 소리가 짧음 (1152 대신 529, 재어 봄)
+                    long k = Math.Max(0, Math.Min(_map.Off.Length - 1, (long)(sec * _map.Rate / _map.Samples) - 12)); _base = 0; Reopen(new byte[0], _map.Off[k]); _base = k * (double)_map.Samples / _map.Rate; set = true; }      // 앞 프레임에 걸친 소리가 있어 조금 앞에서부터
             }
             catch (Exception ex) { Kit.Log("정확한 자리 찾기를 쓰지 못함: " + ex.Message); if (_r == null) throw; }
             if (!set) { double to = sec; _base = 0; _true = -1; if (_starts != null) { int k = Array.BinarySearch(_starts, sec); _true = to = _starts[Math.Max(0, k < 0 ? ~k - 1 : k)]; } var g = Guid.Empty; var v = new PropVariant { vt = 20, p = (IntPtr)(long)Math.Ceiling(to * 1e7) }; _r.SetCurrentPosition(ref g, ref v); }
             _q.Clear(); _qi = 0; _rs?.Reset(); Eof = false; _skipTo = sec;
         }
-        double _skipTo = -1;
+        double _skipTo = -1; double _lead; long _left = -1;      // _lead: 부호기가 앞에 덧붙인 초 · _left: 남은 진짜 샘플 (-1 모름)
+        /// <summary>곡이 끊김 없이 이어질 때: 앞 파일의 샘플률 바꾸개를 이어받아 이음매에서 튀지 않게</summary>
+        public Resample48 Carry { get => Eof ? _rs : null; set { if (value != null && _rs != null && value.Rate == Rate && _given == 0) _rs = value; } } long _given;
         bool Fill()
         {
-            if (Eof) return false;
+            if (Eof) return false; if (_op != null) { if (_op.More(_q)) return true; Eof = true; return false; }
             Com.Check(_r.ReadSample(First, 0, out _, out int fl, out long ts, out var s));
             if ((fl & 0x20) != 0) Format(); if ((fl & 3) != 0) Eof = true;                                               // 형식 바뀜 · 끝(또는 오류)
             if (s == null) return !Eof; if (_true >= 0) { _base = _true - ts / 1e7; _true = -1; }      // Windows 가 적어 준 시각은 자리표의 간격만큼 틀림
@@ -108,6 +113,7 @@ namespace Midias.Audio
                 int fr = n / Ch, i0 = 0; if (_skipTo >= 0) { i0 = (int)Math.Max(0, Math.Min(fr, (_skipTo - _base - ts / 1e7) * Rate)); if (i0 < fr) _skipTo = -1; }   // 앞 열쇠 지점부터 온 만큼 버려 정확한 자리에서 시작
                 for (int i = i0; i < fr; i++)
                 {
+                    if (_left >= 0 && --_left < 0) { _left = 0; Eof = true; break; } _given++;
                     float l, r; int o = i * Ch; if (Ch == 1) l = r = _tmp[o]; else { l = _tmp[o]; r = _tmp[o + 1]; if (Ch >= 6) { float c = _tmp[o + 2] * .707f, sl = _tmp[o + 4] * .5f, sr = _tmp[o + 5] * .5f; l = (l + c + sl) * .6f; r = (r + c + sr) * .6f; } }
                     if (_rs == null) { _q.Add(l); _q.Add(r); } else _rs.Push(l, r, _q);
                 }
@@ -123,36 +129,7 @@ namespace Midias.Audio
             if (_qi > 96000) { _q.RemoveRange(0, _qi); _qi = 0; }
             return k;
         }
-        public void Dispose() { Com.Free(_r); _r = null; _in?.Dispose(); _in = null; }
-    }
-
-    /// <summary>아무 샘플률 → 48 kHz (창 씌운 sinc)</summary>
-    public sealed class Resample48
-    {
-        const int Ph = 256; readonly int _taps; readonly float[] _k; readonly double _step; readonly float[] _l, _r; readonly int _mask; long _n; double _pos;
-        public Resample48(int rate)
-        {
-            _step = rate / 48000.0; double sc = Math.Max(1, _step), cut = 0.95 / sc; int half = (int)Math.Ceiling(16 * sc); _taps = half * 2;
-            _k = new float[(Ph + 1) * _taps];
-            for (int p = 0; p <= Ph; p++)
-            {
-                double sum = 0; for (int t = 0; t < _taps; t++) { double x = t - (half - 1) - p / (double)Ph, w = x / half, v = Math.Abs(w) >= 1 ? 0 : (0.42 + 0.5 * Math.Cos(Math.PI * w) + 0.08 * Math.Cos(2 * Math.PI * w)) * (Math.Abs(x) < 1e-9 ? cut : Math.Sin(Math.PI * x * cut) / (Math.PI * x)); _k[p * _taps + t] = (float)v; sum += v; }
-                for (int t = 0; t < _taps; t++) _k[p * _taps + t] = (float)(_k[p * _taps + t] / sum);
-            }
-            int c = 1; while (c < _taps * 2) c *= 2; _mask = c - 1; _l = new float[c]; _r = new float[c];
-        }
-        public void Reset() { _n = 0; _pos = 0; Array.Clear(_l, 0, _l.Length); Array.Clear(_r, 0, _r.Length); }
-        public void Push(float l, float r, List<float> o)
-        {
-            _l[_n & _mask] = l; _r[_n & _mask] = r; _n++; int half = _taps / 2;
-            while (true)
-            {
-                long b = (long)Math.Floor(_pos); if (b + half >= _n) return;
-                double f = (_pos - b) * Ph; int p = (int)f; float fr = (float)(f - p); int a = p * _taps; float x = 0, y = 0;
-                for (int t = 0; t < _taps; t++) { long i = b + t - (half - 1); if (i < 0) continue; float k = _k[a + t] + (_k[a + _taps + t] - _k[a + t]) * fr; x += _l[i & _mask] * k; y += _r[i & _mask] * k; }
-                o.Add(x); o.Add(y); _pos += _step;
-            }
-        }
+        public void Dispose() { _op?.Dispose(); Com.Free(_r); _r = null; _in?.Dispose(); _in = null; }
     }
 
     /// <summary>파일의 제목 · 가수 · 앨범 · 그림 (Windows 가 읽어 주는 태그)</summary>
@@ -164,6 +141,7 @@ namespace Midias.Audio
             art = null; var t = new Track { Title = Path.GetFileNameWithoutExtension(path) };
             try
             {
+                if (path.EndsWith(".opus", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase)) using (var op = OpusFile.Open(path)) if (op != null) { if (op.Title != null) t.Title = op.Title; t.Artist = op.Artist ?? ""; t.Album = op.Album ?? ""; t.Dur = op.Dur; if (cover) art = op.Cover; return t; }
                 var f = Await(Windows.Storage.StorageFile.GetFileFromPathAsync(Path.GetFullPath(path))); var m = Await(f.Properties.GetMusicPropertiesAsync());
                 if (!string.IsNullOrWhiteSpace(m.Title)) t.Title = Cut(m.Title); t.Artist = Cut(!string.IsNullOrWhiteSpace(m.Artist) ? m.Artist : m.AlbumArtist ?? ""); t.Album = Cut(m.Album ?? ""); t.Dur = m.Duration.TotalSeconds; if (path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)) Old(path, t);
                 if (cover) using (var th = Await(f.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.MusicView, 300)))

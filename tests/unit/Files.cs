@@ -37,6 +37,8 @@ namespace Midias.Tests
             for (int at = 0; at + 1920 < n; at += 48) if (P(at, next) > P(at, s)) return ((at + 960) / 48000.0 - (Math.Floor(t) + 1 - t)) * -1000; return double.NaN;
         }
         public static void Fine() { foreach (var p in Directory.GetFiles(Dir)) { try { using (var f = new AudioFile(p)) { if (f.Dur < 20) continue; Console.WriteLine("  " + Path.GetFileName(p) + "  " + string.Join(" ", new[] { 2.5, 10.4, 21.6, 21.2, 33.3, 40.7, 52.5, 13.1 }.Where(t => t < f.Dur - 2).Select(t => Off(f, t).ToString("0")))); } } catch (Exception e) { Console.WriteLine(Path.GetFileName(p) + " " + e.GetType().Name); } } }
+        /// <summary>재생 목록을 끝까지 돌려 나온 소리를 그대로 적음 (곡 사이 빈틈 · 튀는 소리 재기)</summary>
+        public static void Render(string to, string[] files) { using (var p = new FilePlayer()) using (var o = new BinaryWriter(File.Create(to))) { double to0 = 0; if (files[0][0] == '@') { to0 = double.Parse(files[0].Substring(1), System.Globalization.CultureInfo.InvariantCulture); files = files.Skip(1).ToArray(); } p.Add(files); p.Play(true); if (to0 > 0) p.Seek(to0); long at = 0; bool on = true; while (on && at < 48000L * 600) { var b = p.Block(at); for (int i = 0; i < Ring.Block * 2; i++) o.Write(b[i]); at += Ring.Block; p.Heard(at, out _, out on); } } }
         static Action<bool, string> _is; static void Is(bool c, string w) => _is(c, w);
         static string Wav(string name, double sec, double hz, int rate = 48000)
         {

@@ -1,5 +1,31 @@
 # 변경 내역
 
+## 0.11.0 (2027-01-01)
+예전 버전의 기기와 그대로 함께 쓸 수 있습니다. 새 기능은 두 기기 모두 0.11 이어야 서로 맞춰집니다
+- **곡 손질** (재생 카드의 더 보기): 노래 앞의 긴 인사말이나 끝의 침묵을 건너뛰고, 듣고 싶지 않은 곡은 나올 때마다 넘깁니다. 유튜브 뮤직 · 스포티파이 · 내 파일 등 어느 앱에서 나오든 적용되고, 연결한 기기끼리 저절로 맞춰집니다. 길이가 다른 음원에는 적용하지 않고, 앞으로 되돌려 들으면 그대로 둡니다
+- **구간 되풀이**: 고른 구간만 계속 재생합니다. 폰에서 PC 의 음악에 걸 수도 있습니다. 악기 연습이나 가사 외울 때 쓰세요
+- **갈피**: 듣던 자리에 메모와 함께 꽂아 두고, 나중에 어느 기기에서든 그 자리부터 이어 듣습니다
+- **모두 멈춤**: 모든 기기의 음악을 한 번에 멈추고, 그때 나오던 것만 다시 재생합니다
+- **밤 소리 한도** (설정): 정한 시간에는 볼륨이 한도를 넘지 않습니다. 넘으면 서서히 낮춥니다
+- **내 음악 파일이 곡 사이에서 끊기지 않습니다.** mp3 는 곡마다 0.06초, m4a 는 0.03초 비던 것을 없앴고, 44.1 kHz wav · flac 의 이음매에서 나던 작은 '틱' 소리를 고쳤습니다 (PC)
+- **.opus 파일을 Windows 코덱 없이 재생**하고, 제목과 앨범 그림도 읽습니다 (PC)
+- **리눅스 시험판**이 나왔습니다 (x64 · arm64). 재생 정보와 조작, 이어 듣기, MusiConnect 가 Windows · 폰과 함께 됩니다. 실제 노트북에서는 아직 써 보지 못했습니다
+- 누가 연결을 한꺼번에 몰아쳐도 내 기기가 먼저 밀려나지 않게, 새 연결을 온 차례대로 셉니다. 폰에서는 누가 200개를 잇달아 열고 붙잡고 있어도 다른 기기가 바로 들어오는 것을 에뮬레이터에서 확인했습니다 (0.10.3 까지는 들어오지 못했습니다)
+- 명령줄: `midias song` · `songs` · `loop` · `mark` · `marks` · `hush` · `limit`
+
+---
+Works together with older versions as before; the new functions sync only between devices on 0.11
+- **Song touch-ups** (⋯ menu of a player card): skip a long spoken intro or silence at the end, and never hear certain songs again. They work in any app, such as YouTube Music, Spotify or your own files, and paired devices share them by themselves. Versions of a different length are left alone, and moving back to the beginning is respected
+- **Repeat a part**: plays only the chosen part over and over, also on another device, for practising or learning lyrics
+- **Bookmarks**: mark the spot you're at with a note, and go on from there later on any device
+- **Pause everything**: one button pauses all devices, and the same ones can play again
+- **Night volume limit** (Settings): during set hours the volume stays under a limit and goes down gradually if it is above
+- **Your own files play without gaps between songs.** mp3 files left 0.06 s and m4a files 0.03 s of silence between songs; 44.1 kHz wav and flac files made a small tick at the seam (PC)
+- **.opus files play without a Windows codec**, including title and album art (PC)
+- **A Linux test version** is here (x64, arm64): playback info and control, moving music between devices and MusiConnect work with Windows and phones. It hasn't been tried on a real laptop yet
+- New connections are counted in the order they arrive, so a burst of them no longer pushes out your own device first. On the phone, other devices still got in at once while somebody opened 200 connections in a row and kept them busy (checked on an emulator; up to 0.10.3 they were shut out)
+- Command line: `midias song` · `songs` · `loop` · `mark` · `marks` · `hush` · `limit`
+
 ## 0.10.4 (2027-01-01)
 보안을 고친 버전입니다. 모든 기기에서 업데이트해 주세요. 예전 버전 기기와 그대로 함께 쓸 수 있습니다
 - **연결하지 않은 사람이 Midias 를 끌 수 있던 문제를 고쳤습니다.** MusiConnect 에서 '브라우저로도 듣기' 를 켜 둔 동안, 같은 네트워크의 누군가가 일부러 만든 메시지를 보내면 프로그램이 꺼졌습니다 (PC)

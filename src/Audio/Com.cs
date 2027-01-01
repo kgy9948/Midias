@@ -163,6 +163,7 @@ namespace Midias.Audio
         [DllImport("Mmdevapi.dll", ExactSpelling = true)]
         static extern int ActivateAudioInterfaceAsync([MarshalAs(UnmanagedType.LPWStr)] string path, [MarshalAs(UnmanagedType.LPStruct)] Guid riid, IntPtr prm, IActivateAudioInterfaceCompletionHandler h, out IActivateAudioInterfaceAsyncOperation op);
         sealed class Handler : IActivateAudioInterfaceCompletionHandler, IAgileObject { public readonly ManualResetEvent Done = new ManualResetEvent(false); public void ActivateCompleted(IActivateAudioInterfaceAsyncOperation op) => Done.Set(); }
+        public const string NoCapture = "old-windows";
         public static bool ProcessLoopbackOk => Environment.OSVersion.Version.Build >= 19041;
         /// <summary>앱 하나(와 그 자식)의 소리만, 또는 그 앱만 뺀 나머지 (Windows 10 2004+)</summary>
         public static IAudioClient ProcessLoopback(int pid, bool include)
