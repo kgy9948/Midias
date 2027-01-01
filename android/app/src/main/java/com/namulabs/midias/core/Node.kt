@@ -19,7 +19,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 class Peer(val id: String, @Volatile var name: String, @Volatile var kind: String, @Volatile var key: ByteArray) {
@@ -102,9 +101,10 @@ class Node(private val ctx: Context, override val me: DevInfo) : Door {
     private fun discLoop(u: MulticastSocket) {
         val b = ByteArray(1400)
         while (!stop && disc === u) try {
-            val d = DatagramPacket(b, b.size); u.receive(d); val j = JSONObject(String(b, 0, d.length, Charsets.UTF_8)); val id = j.str("id") ?: continue; val p0 = j.num("port").toInt()
+            val d = DatagramPacket(b, b.size); u.receive(d); val j = parse(String(b, 0, d.length, Charsets.UTF_8)); val id = j.str("id") ?: continue; val p0 = j.num("port").toInt()
             if (j.str("app") != "midias" || id == me.id || id.length > 40 || p0 !in 1..65535) continue; val addr = d.address.hostAddress + ":" + p0; val p = find(id)
-            if (p != null) { synchronized(lock) { p.addrs.remove(addr); p.addrs.add(0, addr); while (p.addrs.size > 8) p.addrs.removeAt(8) }; if (linkOf(id) == null) { p.nextTry = 0; p.fails = 0; pool.execute { tryPeer(p) } } }
+            if (p != null) { // 찾기 꾸러미는 누구나 흉내 낼 수 있음 → 마지막으로 정말 연결된 주소(맨 앞)는 밀어내지 않고, 이번에 한해 새 주소부터 걸어 봄
+                synchronized(lock) { if (addr !in p.addrs) { p.addrs.add(minOf(1, p.addrs.size), addr); while (p.addrs.size > 8) p.addrs.removeAt(8) } }; if (linkOf(id) == null) { p.nextTry = 0; p.fails = 0; pool.execute { tryPeer(p, addr) } } }
             else if (j.txt("name", 60).isNotBlank()) { val fresh = synchronized(lock) { if (found.size > 100) found.clear(); found.put(id, Found(id, j.txt("name", 60), j.txt("kind", 12), addr, Mono.now)) == null }; if (fresh) changed() }
             if (j.str("t") == "hi" && (p != null || visible)) sendDisc(u, "here", d.socketAddress)
         } catch (_: SocketException) { if (stop || disc !== u) return; Thread.sleep(300) } catch (_: Exception) { }
@@ -171,11 +171,16 @@ class Node(private val ctx: Context, override val me: DevInfo) : Door {
     }
 
     // ── 받기 ──
-    private val shaking = AtomicInteger()
+    /** 누구인지 아직 말하지 않은 연결. 자리가 모자라면 가장 많이 두드린 주소의 가장 오래된 것을, 20초가 지나면 모두 내보냄 (PC Node.cs 와 같음) */
+    private class Knock(val c: Socket) { val from: String = c.inetAddress?.hostAddress ?: ""; val at = Mono.now }
+    private val knocks = ArrayList<Knock>()
+    private fun knocked(c: Socket) { val out = synchronized(knocks) { knocks += Knock(c); if (knocks.size > 24) knocks.groupBy { it.from }.values.maxBy { it.size }.minBy { it.at }.also { knocks.remove(it) } else null }; runCatching { out?.c?.close() } }
+    private fun known(c: Socket) { synchronized(knocks) { knocks.removeAll { it.c === c } } }
+    private fun dropSlow() { val old = Mono.now - 20_000_000_000L; val l = synchronized(knocks) { knocks.filter { it.at < old }.also { knocks.removeAll(it.toSet()) } }; l.forEach { runCatching { it.c.close() } } }
     private fun serve(c: Socket) {
         var mine = false
-        try { if (shaking.incrementAndGet() > 24) return; c.soTimeout = 8000; if (String(Wire.readAll(c.getInputStream(), 4), Charsets.US_ASCII) == "MUS1") { val ch = Wire.accept(c, this); mine = true; adopt(ch) } }
-        catch (e: WireException) { Log.add("연결 거절: " + e.code) } catch (_: Exception) { } finally { shaking.decrementAndGet(); if (!mine) runCatching { c.close() } }
+        try { knocked(c); c.soTimeout = 8000; if (String(Wire.readAll(c.getInputStream(), 4), Charsets.US_ASCII) == "MUS1") { val ch = Wire.accept(c, this); mine = true; known(c); adopt(ch) } }
+        catch (e: WireException) { Log.add("연결 거절: " + e.code) } catch (_: Throwable) { } finally { known(c); if (!mine) runCatching { c.close() } }
     }
     private fun adopt(c: Channel): Link {
         val guest = c.mode == "guest"; val p = if (guest) null else find(c.remote.id); if (!guest && p == null) { c.close(); throw WireException("unknown") }
@@ -213,16 +218,16 @@ class Node(private val ctx: Context, override val me: DevInfo) : Door {
     // ── 끊긴 기기 다시 잇기 ──
     private var n = 0
     private fun tick() {
-        n++; if (n == 1 || n == 2 || n == 4 || pairingOpen || n % 40 == 0) announce(); val now = Mono.now
+        dropSlow(); n++; if (n == 1 || n == 2 || n == 4 || pairingOpen || n % 40 == 0) announce(); val now = Mono.now
         for (l in allLinks) { if (now - l.lastRx > 95_000_000_000L) { l.ch.close(); continue }; if (now - l.lastRx > 45_000_000_000L || l.rtt < 0) l.send(obj("t" to "ping", "x" to now.toDouble())) }
         for (p in allPeers) if (linkOf(p.id) == null && !p.trying && now >= p.nextTry && p.addrs.isNotEmpty()) pool.execute { tryPeer(p) }
     }
     fun retry(id: String) { val p = find(id) ?: return; p.fails = 0; p.nextTry = 0; pool.execute { announce(); tryPeer(p) } }
     fun retryAll() = allPeers.forEach { if (linkOf(it.id) == null) { it.fails = 0; it.nextTry = 0 } }
-    private fun tryPeer(p: Peer) {
+    private fun tryPeer(p: Peer, first: String? = null) {
         synchronized(p) { if (p.trying || linkOf(p.id) != null || stop) return; p.trying = true }
         try {
-            for (a in synchronized(lock) { p.addrs.toList() }) { var s: Socket? = null
+            for (a in synchronized(lock) { p.addrs.sortedByDescending { it == first } }) { var s: Socket? = null
                 try { s = dial(split(a), 2500); val c = Wire.connect(s, me, "auth", p.key, -1) { if (it.id != p.id) throw WireException("refused") }; synchronized(lock) { p.addrs.remove(a); p.addrs.add(0, a) }; adopt(c); return }
                 catch (e: WireException) { s?.close(); p.lastError = e.code } catch (_: Exception) { runCatching { s?.close() } } }
             p.fails++; p.nextTry = Mono.now + intArrayOf(5, 10, 20, 40, 60, 120, 300)[minOf(p.fails - 1, 6)] * 1_000_000_000L

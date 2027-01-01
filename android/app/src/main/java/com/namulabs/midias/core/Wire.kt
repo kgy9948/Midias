@@ -11,6 +11,12 @@ import java.io.OutputStream
 import java.net.Socket
 
 fun obj(vararg kv: Pair<String, Any?>) = JSONObject().apply { for ((k, v) in kv) put(k, v ?: JSONObject.NULL) }
+/** 밖에서 온 글은 꼭 이것으로: 깊이 겹친 JSON 은 풀다가 스택이 넘쳐 앱이 꺼짐 */
+fun parse(s: String): JSONObject {
+    var deep = 0; var q = false; var i = 0
+    while (i < s.length) { when (s[i]) { '\\' -> if (q) i++; '"' -> q = !q; '{', '[' -> if (!q && ++deep > 200) throw org.json.JSONException("too deep"); '}', ']' -> if (!q) deep-- }; i++ }
+    return JSONObject(s)
+}
 fun JSONObject.str(k: String): String? = opt(k) as? String
 fun JSONObject.num(k: String, d: Double = 0.0): Double = (opt(k) as? Number)?.toDouble() ?: d
 fun JSONObject.bool(k: String, d: Boolean = false): Boolean = opt(k) as? Boolean ?: d
@@ -38,6 +44,8 @@ class Channel(private val sock: Socket, tx: ByteArray, rx: ByteArray) {
     private val out: OutputStream = sock.getOutputStream(); private val inp = DataInputStream(sock.getInputStream().buffered(65536)); private val lock = Any()
     lateinit var remote: DevInfo; var mode = ""; var initiator = false; var newKey: ByteArray? = null
     @Volatile var closed = false; private set
+    /** 상대가 열쇠를 가졌는지 모르는 동안은 작은 것만 */
+    private var limit = 4096; internal fun trusted() { limit = 6 shl 20 }
     val address get() = sock.inetAddress
     private fun nonce(n: Long) = ByteArray(12).also { for (i in 0 until 8) it[11 - i] = (n ushr (8 * i)).toByte() }
 
@@ -48,12 +56,12 @@ class Channel(private val sock: Socket, tx: ByteArray, rx: ByteArray) {
         synchronized(lock) { if (closed) throw IOException("closed"); tx.seal(nonce(nt++), pt, 0, pt.size, null, 0, o, 4); try { out.write(o); out.flush() } catch (e: IOException) { close(); throw e } }
     }
     fun read(): Pair<JSONObject, ByteArray?> {
-        val len = inp.readInt(); if (len < 17 || len > (6 shl 20)) throw WireException("proto")
+        val len = inp.readInt(); if (len < 17 || len > limit) throw WireException("proto")
         val ct = ByteArray(len); inp.readFully(ct); val pt = rx.open(nonce(nr++), ct, 0, len) ?: throw WireException("refused")
         try {
-            if (pt[0].toInt() == 0) return JSONObject(String(pt, 1, pt.size - 1, Charsets.UTF_8)) to null
+            if (pt[0].toInt() == 0) return parse(String(pt, 1, pt.size - 1, Charsets.UTF_8)) to null
             val jl = if (pt.size < 5) -1 else get32(pt, 1); if (pt[0].toInt() != 1 || jl < 2 || jl > pt.size - 5) throw WireException("proto")
-            return JSONObject(String(pt, 5, jl, Charsets.UTF_8)) to pt.copyOfRange(5 + jl, pt.size)
+            return parse(String(pt, 5, jl, Charsets.UTF_8)) to pt.copyOfRange(5 + jl, pt.size)
         } catch (_: org.json.JSONException) { throw WireException("proto") }
     }
     fun readTimeout(ms: Int) { runCatching { sock.soTimeout = ms } }
@@ -70,7 +78,7 @@ object Wire {
     fun readAll(s: InputStream, n: Int): ByteArray { val b = ByteArray(n); var o = 0; while (o < n) { val r = s.read(b, o, n - o); if (r <= 0) throw EOFException(); o += r }; return b }
     private fun writeHello(s: OutputStream, j: ByteArray, magic: Boolean) { s.write((if (magic) Cr.u("MUS1") else ByteArray(0)) + byteArrayOf((j.size shr 8).toByte(), j.size.toByte()) + j); s.flush() }
     private fun readHello(s: InputStream): ByteArray { val h = readAll(s, 2); val n = (h[0].toInt() and 255 shl 8) or (h[1].toInt() and 255); if (n < 2 || n > 4096) throw WireException("proto"); return readAll(s, n) }
-    private fun js(b: ByteArray) = try { JSONObject(String(b, Charsets.UTF_8)) } catch (_: Exception) { throw WireException("proto") }
+    private fun js(b: ByteArray) = try { parse(String(b, Charsets.UTF_8)) } catch (_: Exception) { throw WireException("proto") }
     private fun clean(s: String?, max: Int) = (s ?: "").filter { !it.isISOControl() }.take(max).trim()
     private fun info(j: JSONObject) = DevInfo(clean(j.str("id"), 40), clean(j.str("name"), 60), clean(j.str("kind"), 12), clean(j.str("ver"), 20))
     fun tokenId(t: ByteArray) = Cr.hex(Cr.hmac(t, Cr.u("midias tid")), 8)
@@ -89,7 +97,7 @@ object Wire {
         val psk = if (pin) pakeKey(w, try { Pake.common(sec, w, Cr.unB64(r.str("p")), true) } catch (_: IllegalArgumentException) { throw WireException("proto") }) else psk0!!
         if (pin) { s.write(proof(psk, z, ch, sh)); s.flush(); val a = js(readHello(i)); if (!a.bool("ok")) refused(a, mode) }
         val (c2s, s2c) = keys(psk, z, ch, sh); val c = Channel(sock, c2s, s2c).also { it.remote = who; it.mode = mode; it.initiator = true }
-        try { c.send(obj("t" to "ok")); val m = c.read().first; if (m.str("t") != "ok") throw WireException("proto"); if (mode == "pake" || mode == "qr") { c.newKey = Cr.unB64(m.str("key")); if (c.newKey?.size != 32) throw WireException("proto") }; return c } catch (e: Exception) { c.close(); throw e }
+        try { c.send(obj("t" to "ok")); val m = c.read().first; if (m.str("t") != "ok") throw WireException("proto"); if (mode == "pake" || mode == "qr") { c.newKey = Cr.unB64(m.str("key")); if (c.newKey?.size != 32) throw WireException("proto") }; c.trusted(); return c } catch (e: Exception) { c.close(); throw e }
     }
 
     /** "MUS1" 은 이미 읽었음 */
@@ -103,6 +111,6 @@ object Wire {
         val e1 = Cr.unB64(hj.str("e")); val z = try { k.derive(e1) } catch (_: Exception) { throw WireException("proto") }
         if (mode == "pake") { val p = readAll(i, 32); try { door.pinProof(code, Cr.same(p, proof(psk, z, ch, sh))) } catch (e: WireException) { fail(e.code, e.num) }; writeHello(s, Cr.u(obj("ok" to true).toString()), false) }
         val (c2s, s2c) = keys(psk, z, ch, sh); val c = Channel(sock, s2c, c2s).also { it.remote = who; it.mode = mode }
-        try { if (c.read().first.str("t") != "ok") throw WireException("proto"); if (mode == "qr" && !door.takeToken(hj.str("tid"))) throw WireException("closed"); val ok = obj("t" to "ok"); if (mode == "pake" || mode == "qr") { c.newKey = Cr.rand(32); ok.put("key", Cr.b64(c.newKey!!)); door.paired(who, c.newKey!!) }; c.send(ok); return c } catch (e: Exception) { c.close(); throw e }
+        try { if (c.read().first.str("t") != "ok") throw WireException("proto"); if (mode == "qr" && !door.takeToken(hj.str("tid"))) throw WireException("closed"); val ok = obj("t" to "ok"); if (mode == "pake" || mode == "qr") { c.newKey = Cr.rand(32); ok.put("key", Cr.b64(c.newKey!!)); door.paired(who, c.newKey!!) }; c.send(ok); c.trusted(); return c } catch (e: Exception) { c.close(); throw e }
     }
 }

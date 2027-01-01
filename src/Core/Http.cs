@@ -31,6 +31,9 @@ namespace Midias
         public void BinSoon(byte[] d) { if (Interlocked.Increment(ref _queued) > 100) { Interlocked.Decrement(ref _queued); return; } lock (_bq) { _bq.Enqueue(d); if (_bt == null) { _bt = new Thread(Pump) { IsBackground = true, Name = "mn-ws" }; _bt.Start(); } Monitor.Pulse(_bq); } }
         readonly Queue<byte[]> _bq = new Queue<byte[]>(); Thread _bt;
         void Pump() { while (!Closed) { byte[] d; lock (_bq) { while (_bq.Count == 0) { if (!Monitor.Wait(_bq, 2000) && Closed) return; } d = _bq.Dequeue(); } Interlocked.Decrement(ref _queued); Frame(2, d, d.Length); } }
+        /// <summary>누구인지 알기 전에는 작은 것만</summary>
+        public int Limit = 4096; public Action Known;
+        public void Trusted() { Limit = 512 * 1024; Known?.Invoke(); }
         /// <summary>다음 글 메시지 (닫히면 null)</summary>
         public J Read()
         {
@@ -41,7 +44,7 @@ namespace Midias
                 {
                     var h = new byte[2]; Channel.ReadAll(_s, h, 2); int op = h[0] & 15; bool fin = (h[0] & 128) != 0, mask = (h[1] & 128) != 0; long n = h[1] & 127;
                     if (n == 126) { var e = new byte[2]; Channel.ReadAll(_s, e, 2); n = e[0] << 8 | e[1]; } else if (n == 127) { var e = new byte[8]; Channel.ReadAll(_s, e, 8); n = 0; foreach (var x in e) n = n << 8 | x; }
-                    if (!mask || n < 0 || n + all.Length > 512 * 1024) { Dispose(); return null; }
+                    if (!mask || n < 0 || n + all.Length > Limit) { Dispose(); return null; }
                     var k = new byte[4]; Channel.ReadAll(_s, k, 4); var d = new byte[n]; Channel.ReadAll(_s, d, (int)n); for (int i = 0; i < d.Length; i++) d[i] ^= k[i & 3];
                     if (op == 8) { Dispose(); return null; } if (op == 9) { Frame(10, d, d.Length); continue; } if (op == 10) continue; if (op == 2) continue;
                     all.Write(d, 0, d.Length); if (!fin) continue; var j = MiniJson.Obj(MiniJson.Parse(Encoding.UTF8.GetString(all.ToArray()))); if (j != null) return j; all.SetLength(0);
@@ -61,7 +64,7 @@ namespace Midias
         static bool Near(IPAddress a) { if (IPAddress.IsLoopback(a)) return true; if (a.IsIPv4MappedToIPv6) a = a.MapToIPv4(); var b = a.GetAddressBytes(); return b.Length == 4 && (b[0] == 10 || b[0] == 192 && b[1] == 168 || b[0] == 172 && b[1] >= 16 && b[1] < 32 || b[0] == 100 && b[1] >= 64 && b[1] < 128 || b[0] == 169 && b[1] == 254); }
 
         /// <summary>처음 4바이트는 이미 읽음. 연결을 맡았으면 true</summary>
-        public static bool Serve(TcpClient c, byte[] first, Func<JamHost> jam, ExtBridge ext)
+        public static bool Serve(TcpClient c, byte[] first, Func<JamHost> jam, ExtBridge ext, Action<TcpClient> known = null)
         {
             var from = ((IPEndPoint)c.Client.RemoteEndPoint).Address; if (first[0] != 'G' || first[1] != 'E' || first[2] != 'T' || !Near(from)) return false;
             var s = c.GetStream(); var sb = new StringBuilder("GET "); var one = new byte[1]; while (sb.Length < 8192) { if (s.Read(one, 0, 1) <= 0) return false; sb.Append((char)one[0]); if (sb.Length > 4 && sb[sb.Length - 1] == '\n' && sb[sb.Length - 3] == '\n') break; }
@@ -70,13 +73,13 @@ namespace Midias
             if (path == "/ext" && ws)
             {
                 if (!IPAddress.IsLoopback(from) || org == null || !(org.StartsWith("chrome-extension://") || org.StartsWith("moz-extension://"))) { Reply(s, "403 Forbidden", "text/plain", ""); return false; }
-                var w = new Ws(c, hd["Sec-WebSocket-Key"]); ext.Run(w); return true;
+                var w = new Ws(c, hd["Sec-WebSocket-Key"]) { Known = () => known?.Invoke(c) }; ext.Run(w); return true;
             }
             var j = jam(); if (j == null || !j.WebOk) { Reply(s, "404 Not Found", "text/plain; charset=utf-8", "Midias"); return false; }
             if (path == "/ws" && ws)
             {
                 if (org != null && org != "http://" + host) { Reply(s, "403 Forbidden", "text/plain", ""); return false; }
-                Listen(new Ws(c, hd["Sec-WebSocket-Key"]), j, from); return true;
+                Listen(new Ws(c, hd["Sec-WebSocket-Key"]) { Known = () => known?.Invoke(c) }, j, from); return true;
             }
             if (path == "/" || path == "/listen") { Reply(s, "200 OK", "text/html; charset=utf-8", Page()); return false; }
             Reply(s, "404 Not Found", "text/plain", ""); return false;
@@ -95,6 +98,7 @@ namespace Midias
             {
                 w.Timeout(20000); var h = w.Read(); if (h == null || MiniJson.Str(h, "t") != "join") return;
                 if (!Cr.Same(Cr.UnB64(MiniJson.Str(h, "k")), j.Token)) { Thread.Sleep(500); w.Text(MiniJson.O("t", "no", "why", "token")); return; }
+                w.Trusted();
                 string id = "web:" + Cr.Hex(Cr.Rand(5)), name = Track.S(h, "name", 30).Trim(); if (name == "") name = "브라우저";
                 m = j.AddWeb(id, name, (q, s) => { var b = new byte[8 + 3840]; Buffer.BlockCopy(BitConverter.GetBytes((double)(q * 960)), 0, b, 0, 8); for (int i = 0; i < 1920; i++) { int v = (int)(s[i] * 32767f); v = v > 32767 ? 32767 : v < -32768 ? -32768 : v; b[8 + i * 2] = (byte)v; b[9 + i * 2] = (byte)(v >> 8); } w.BinSoon(b); });
                 if (m == null) { w.Text(MiniJson.O("t", "no", "why", "full")); return; }
@@ -128,7 +132,7 @@ namespace Midias
         public void Run(Ws w)
         {
             w.Timeout(20000); var h = w.Read(); if (h == null || !Cr.Same(Cr.U(MiniJson.Str(h, "k") ?? ""), Cr.U(Token))) { w.Dispose(); return; }
-            string who = Cr.Hex(Cr.Rand(3)); w.Timeout(90000); w.Text(MiniJson.O("t", "ok")); lock (_l) _w.Add(new KeyValuePair<string, Ws>(who, w)); Changed?.Invoke();
+            w.Trusted(); string who = Cr.Hex(Cr.Rand(3)); w.Timeout(90000); w.Text(MiniJson.O("t", "ok")); lock (_l) _w.Add(new KeyValuePair<string, Ws>(who, w)); Changed?.Invoke();
             try
             {
                 for (J j; (j = w.Read()) != null;)

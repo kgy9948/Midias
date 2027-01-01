@@ -1,7 +1,6 @@
 // 화면 바깥 틀과 작은 조각들. 색 · 모양은 모두 공용 테마(LocalLook)에서
 package com.namulabs.midias.ui
 
-import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -95,7 +94,7 @@ fun move(from: String, sid: String?, to: Dev, link: Track? = null) {
 
 @Composable
 fun Art(dev: String, h: String?, size: Dp, modifier: Modifier = Modifier) {
-    val l = LocalLook.current; val rev = Hub.rev; val b = remember(h, if (h != null && com.namulabs.midias.media.ArtStore.get(h) == null) rev else 0) { Hub.artOf(dev, h)?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size).asImageBitmap() }.getOrNull() } }; val sh = RoundedCornerShape(minOf(l.cardRadius, 12.dp))
+    val l = LocalLook.current; val rev = Hub.rev; val b = remember(h, if (h != null && com.namulabs.midias.media.ArtStore.get(h) == null) rev else 0) { Hub.artOf(dev, h)?.let { com.namulabs.midias.media.ArtStore.picture(it)?.asImageBitmap() } }; val sh = RoundedCornerShape(minOf(l.cardRadius, 12.dp))
     Box(modifier.size(size).clip(sh).background(l.surface2), Alignment.Center) { if (b != null) Image(b, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Icon(Icons.Outlined.MusicNote, null, Modifier.size(size * .36f), tint = l.sub) }
 }
 

@@ -154,7 +154,7 @@ object Hub {
         when (k) {
             "state" -> { val st = DevState.from(m); st.plays.forEach { if (it.playing && !it.hold && l.rtt > 0) it.pos += minOf(l.rtt, 1000.0) / 2000 * it.rate }; l.state = st; st.plays.forEach { TrackMap.see(it.t) }; History.see(l.id, l.name, st.main); if (m.bool("started") && Kv.bool("auto.single", false)) cmd(null, "pauseall", null); fire() }
             "art?" -> { val h = Track.hash(m.str("h")); ArtStore.get(h)?.let { l.send(obj("t" to "art", "h" to h), it) } }
-            "art" -> { val h = Track.hash(m.str("h")); if (h != null && bin != null && bin.size < 2 shl 20 && Cr.hex(Cr.sha(bin), 8) == h) { ArtStore.keep(h, bin); fire() } }
+            "art" -> { val h = Track.hash(m.str("h")); if (h != null && bin != null && bin.size < 1 shl 20 && Cr.hex(Cr.sha(bin), 8) == h) { ArtStore.keep(h, bin); fire() } }
             "now?" -> l.send(obj("t" to "res", "id" to id, "ok" to true, "state" to local().json()))
             "today?" -> scope.launch { l.send(if (l.peer?.mayControl == true) Today.mine(id) else obj("t" to "res", "id" to id, "ok" to false, "err" to "denied")) }
             "queue?" -> l.send(obj("t" to "res", "id" to id, "ok" to true, "items" to JSONArray(Local.queue(m.str("sid")).let { q -> q.drop(if (q.size <= 100) 0 else maxOf(0, minOf(q.size - 100, q.indexOfFirst { it.now } - 10))).take(100) }.map { it.json() })))

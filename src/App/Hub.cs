@@ -39,7 +39,7 @@ namespace Midias
             string id = Kit.Get("device.id"); if (id.Length != 16) Kit.Set("device.id", id = Cr.Hex(Cr.Rand(8)));
             Media = Mono.Test || demo ? new FakeMedia(Art, Mono.Env("MIDIAS_TEST_MEDIA")) : (IMedia)new Smtc(Art); Media.Changed += Poke; Ext.Changed += Poke;
             if (!Mono.Test) Devices.Duck.Restore();
-            Node = new Node(id, MyName) { Http = (c, h) => Midias.Http.Serve(c, h, () => Jam, Ext), GuestToken = tid => Jam != null && tid == Wire.TokenId(Jam.Token) ? Jam.Token : null, Hello = () => MiniJson.O("t", "hi", "ver", Kit.Version) };
+            Node = new Node(id, MyName) { Http = (c, h) => Midias.Http.Serve(c, h, () => Jam, Ext, k => Node.Known(k)), GuestToken = tid => Jam != null && tid == Wire.TokenId(Jam.Token) ? Jam.Token : null, Hello = () => MiniJson.O("t", "hi", "ver", Kit.Version) };
             Node.Message += OnMessage; Node.Changed += Fire; Node.Up += l => { if (!l.Guest) { l.Send(Local().ToJson()); Night.OnUp(l.Id); Jam?.Back(l); } else if (Jam != null) l.Send(Jam.Info()); }; Node.Down += OnDown; Node.PairedWith += w => Notice?.Invoke("연결했습니다", w.Name);
             _push = new System.Threading.Timer(_ => Push(), null, Timeout.Infinite, Timeout.Infinite); _slow = new System.Threading.Timer(_ => Slow(), null, 200, 2000);
             _own = new OwnFollower(Media, Ext); if (demo) return; Sleeper.Restore(); Night.Load(); Node.Start(); TellPorts(); if (Node.Udp != null) new Thread(UdpLoop) { IsBackground = true, Name = "mn-udp", Priority = ThreadPriority.Highest }.Start();
@@ -231,7 +231,7 @@ namespace Midias
             {
                 case "state": { var st = DevState.From(m); foreach (var sp in st.Plays) if (sp.Playing && !sp.Hold && l.Rtt > 0) sp.Pos += Math.Min(l.Rtt, 1000) / 2000 * sp.Rate; l.State = st; l.HasState = true; foreach (var kp in l.State.Plays) TrackMap.See(kp.T); History.See(l.Id, l.Name, l.State.Main); if (MiniJson.Bool(m, false, "started") && Kit.GetBool("auto.single", false)) LocalCmd(null, "pauseall", null); Fire(); break; }
                 case "art?": { var h = Track.Hash(MiniJson.Str(m, "h")); var b = Art.Get(h) ?? Media.Art(h); if (b != null) l.Send(MiniJson.O("t", "art", "h", h), b); break; }
-                case "art": { var h = Track.Hash(MiniJson.Str(m, "h")); if (h != null && bin != null && bin.Length < 2 << 20 && Cr.Hex(Cr.Sha(bin), 8) == h) { Art.Keep(h, bin); Fire(); } break; }
+                case "art": { var h = Track.Hash(MiniJson.Str(m, "h")); if (h != null && bin != null && bin.Length < 1 << 20 && Cr.Hex(Cr.Sha(bin), 8) == h) { Art.Keep(h, bin); Fire(); } break; }
                 case "now?": l.Send(MiniJson.O("t", "res", "id", MiniJson.Num(m, 0, "id"), "ok", true, "state", Local().ToJson())); break;
                 case "today?": Task.Run(() => l.Send(l.Peer.MayControl ? Today.Mine(MiniJson.Num(m, 0, "id")) : MiniJson.O("t", "res", "id", MiniJson.Num(m, 0, "id"), "ok", false, "err", "denied"))); break;
                 case "queue?": l.Send(MiniJson.O("t", "res", "id", MiniJson.Num(m, 0, "id"), "ok", true, "items", Near(LocalQueue(MiniJson.Str(m, "sid"))).Select(q => (object)q.ToJson()).ToList())); break;

@@ -15,7 +15,7 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
-    <Version>0.10.3</Version>
+    <Version>0.10.4</Version>
     <Product>Midias</Product>
     <Company>NAMU.LABS</Company>
     <AssemblyTitle>Midias</AssemblyTitle>
@@ -25,6 +25,7 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <TieredPGO>false</TieredPGO>
+    <DefaultItemExcludes>$(DefaultItemExcludes);linux\**;tests\**;android\**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />

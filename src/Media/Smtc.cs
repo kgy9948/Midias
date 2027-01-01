@@ -27,8 +27,9 @@ namespace Midias
             if (raw == null || raw.Length < 60) return null;
             try
             {
-                using (var ms = new MemoryStream(raw)) using (var im = Image.FromStream(ms))
+                using (var ms = new MemoryStream(raw)) using (var im = Image.FromStream(ms, false, false))      // 크기부터 봄: 작은 파일이 수만 픽셀로 펼쳐지는 그림은 열지 않음
                 {
+                    if ((long)im.Width * im.Height > 64_000_000) return null;
                     double k = Math.Min(1, 320.0 / Math.Max(im.Width, im.Height)); int w = Math.Max(1, (int)(im.Width * k)), h = Math.Max(1, (int)(im.Height * k));
                     using (var b = new Bitmap(w, h, PixelFormat.Format24bppRgb)) { using (var g = Graphics.FromImage(b)) { g.Clear(Color.White); g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.DrawImage(im, 0, 0, w, h); } var o = new MemoryStream(); var enc = ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid); using (var p = new EncoderParameters(1)) { p.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 85L); b.Save(o, enc, p); } var d = o.ToArray(); var id = Cr.Hex(Cr.Sha(d), 8); Keep(id, d); return id; }
                 }

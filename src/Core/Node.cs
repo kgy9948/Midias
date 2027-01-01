@@ -68,6 +68,9 @@ namespace Midias
         public event Action<Link> Up, Down;
         public event Action<Link, J, byte[]> Message;
         public event Action<DevInfo> PairedWith;
+        /// <summary>누구인지 아직 말하지 않은 연결 (짝짓기 · 인사 · 브라우저). 여기 있는 동안만 수와 시간을 따짐</summary>
+        sealed class Knock { public TcpClient C; public string From; public long At; }
+        readonly List<Knock> _knocks = new List<Knock>(); public const int MaxKnocks = 24; const long KnockNs = 20_000_000_000L;
         public Func<TcpClient, byte[], bool> Http;            // 브라우저 연결 (MusiConnect 듣기 페이지 · 확장 프로그램)
         public Func<string, byte[]> GuestToken = id => null;
         public Func<J> Hello = () => MiniJson.O("t", "hi");
@@ -194,8 +197,9 @@ namespace Midias
                     var p = Find(id);
                     if (p != null)
                     {
-                        lock (_lock) { p.Addrs.Remove(addr); p.Addrs.Insert(0, addr); if (p.Addrs.Count > 8) p.Addrs.RemoveRange(8, p.Addrs.Count - 8); }
-                        if (LinkOf(id) == null) { p.NextTry = 0; p.Fails = 0; ThreadPool.QueueUserWorkItem(_ => TryPeer(p)); }
+                        // 찾기 꾸러미는 누구나 흉내 낼 수 있음 → 마지막으로 정말 연결된 주소(맨 앞)는 밀어내지 않고, 이번에 한해 새 주소부터 걸어 봄
+                        lock (_lock) if (!p.Addrs.Contains(addr)) { p.Addrs.Insert(Math.Min(1, p.Addrs.Count), addr); if (p.Addrs.Count > 8) p.Addrs.RemoveRange(8, p.Addrs.Count - 8); }
+                        if (LinkOf(id) == null) { p.NextTry = 0; p.Fails = 0; ThreadPool.QueueUserWorkItem(_ => TryPeer(p, addr)); }
                     }
                     else if (Track.S(j, "name", 60).Trim() != "")   // 이름을 숨긴 기기는 목록에 넣지 않음
                     {
@@ -386,23 +390,41 @@ namespace Midias
             while (!_stop)
             {
                 TcpClient c; try { c = _tcp.AcceptTcpClient(); } catch { if (_stop) return; Thread.Sleep(100); continue; }
-                new Thread(() => Serve(c)) { IsBackground = true, Name = "mn-serve" }.Start();   // 풀을 쓰면 말없이 매달린 연결들이 앱 전체를 느리게 함 (Serve 가 24개까지만 받음)
+                new Thread(() => Serve(c)) { IsBackground = true, Name = "mn-serve" }.Start();   // 풀을 쓰면 말없이 매달린 연결들이 앱 전체를 느리게 함 (Knocked 가 24개까지만 남김)
             }
         }
-        int _shaking;
+        /// <summary>자리가 모자라면 가장 많이 두드린 주소의 가장 오래된 것을 내보냄: 말없이 매달린 연결이 다른 기기의 자리를 막지 않게</summary>
+        void Knocked(TcpClient c)
+        {
+            string from = ""; try { from = ((IPEndPoint)c.Client.RemoteEndPoint).Address.ToString(); } catch { }
+            Knock out1 = null;
+            lock (_knocks)
+            {
+                _knocks.Add(new Knock { C = c, From = from, At = Mono.True });
+                if (_knocks.Count > MaxKnocks) { var g = _knocks.GroupBy(k => k.From).OrderByDescending(x => x.Count()).ThenBy(x => x.Min(k => k.At)).First(); out1 = g.OrderBy(k => k.At).First(); _knocks.Remove(out1); }
+            }
+            if (out1 != null) try { out1.C.Close(); } catch { }
+        }
+        /// <summary>누구인지 확인됐거나 끝난 연결</summary>
+        public void Known(TcpClient c) { lock (_knocks) _knocks.RemoveAll(k => k.C == c); }
+        void DropSlow()
+        {
+            List<Knock> l; long old = Mono.True - KnockNs; lock (_knocks) { l = _knocks.Where(k => k.At < old).ToList(); foreach (var k in l) _knocks.Remove(k); }
+            foreach (var k in l) try { k.C.Close(); } catch { }
+        }
         void Serve(TcpClient c)
         {
             bool mine = false;
             try
             {
-                if (Interlocked.Increment(ref _shaking) > 24) return;
+                Knocked(c);
                 c.ReceiveTimeout = 8000; var h = new byte[4]; Channel.ReadAll(c.GetStream(), h, 4);
-                if (h[0] == 'M' && h[1] == 'U' && h[2] == 'S' && h[3] == '1') { var ch = Wire.Accept(c, this); mine = true; Adopt(ch); }
+                if (h[0] == 'M' && h[1] == 'U' && h[2] == 'S' && h[3] == '1') { var ch = Wire.Accept(c, this); mine = true; Known(c); Adopt(ch); }
                 else if (Http != null) mine = Http(c, h);
             }
             catch (WireException ex) { Kit.Log("연결 거절: " + ex.Code); }
             catch { }
-            finally { Interlocked.Decrement(ref _shaking); if (!mine) try { c.Close(); } catch { } }
+            finally { Known(c); if (!mine) try { c.Close(); } catch { } }
         }
 
         // ── 연결된 뒤 ──
@@ -483,7 +505,7 @@ namespace Midias
             if (_stop) return;
             try
             {
-                _n++;
+                DropSlow(); _n++;
                 if (_n == 1 || _n == 2 || _n == 4 || PairingOpen || _n % 40 == 0) Announce();
                 long now = Mono.True;
                 foreach (var l in Links)
@@ -496,12 +518,12 @@ namespace Midias
             catch (Exception ex) { Kit.Log("연결 관리 오류: " + ex.Message); }
         }
         public void Retry(string id) { var p = Find(id); if (p == null) return; p.Fails = 0; p.NextTry = 0; ThreadPool.QueueUserWorkItem(_ => TryPeer(p)); }
-        void TryPeer(Peer p)
+        void TryPeer(Peer p, string first = null)
         {
             lock (p) { if (p.Trying || LinkOf(p.Id) != null || _stop) return; p.Trying = true; }
             try
             {
-                List<string> addrs; lock (_lock) addrs = p.Addrs.ToList();
+                List<string> addrs; lock (_lock) addrs = p.Addrs.ToList(); if (first != null && addrs.Remove(first)) addrs.Insert(0, first);
                 foreach (var a in addrs)
                 {
                     TcpClient tcp = null;

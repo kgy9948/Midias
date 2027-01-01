@@ -53,7 +53,8 @@ namespace Midias
         public byte[] NewKey;                 // 이번 연결로 새로 짝지었으면 그 열쇠
         public string Address = "";
         volatile bool _closed; public bool Closed => _closed;
-        const int MaxFrame = 6 << 20;
+        const int MaxFrame = 6 << 20; internal int Limit = 4096;      // 상대가 열쇠를 가졌는지 모르는 동안은 작은 것만 (Trusted 뒤에 큰 것까지)
+        internal void Trusted() => Limit = MaxFrame;
 
         internal Channel(TcpClient tcp, Stream s, byte[] txKey, byte[] rxKey) { _tcp = tcp; _s = s; _tx = new Gcm(txKey); _rx = new Gcm(rxKey); try { Address = ((System.Net.IPEndPoint)tcp.Client.RemoteEndPoint).ToString(); } catch { } }
 
@@ -82,7 +83,7 @@ namespace Midias
             bin = null;
             var h = new byte[4]; ReadAll(_s, h, 4);
             int len = h[0] << 24 | h[1] << 16 | h[2] << 8 | h[3];
-            if (len < 17 || len > MaxFrame) throw new WireException("proto");
+            if (len < 17 || len > Limit) throw new WireException("proto");
             var ct = new byte[len]; ReadAll(_s, ct, len);
             var pt = new byte[len - 16];
             if (!_rx.Decrypt(Nonce(_nr++), ct, 0, len, null, 0, 0, pt, 0)) throw new WireException("refused");
@@ -173,7 +174,7 @@ namespace Midias
                     var m = c.Read(out _);
                     if (MiniJson.Str(m, "t") != "ok") throw new WireException("proto");
                     if (mode == "pake" || mode == "qr") { c.NewKey = Cr.UnB64(MiniJson.Str(m, "key")); if (c.NewKey == null || c.NewKey.Length != 32) throw new WireException("proto"); }
-                    return c;
+                    c.Trusted(); return c;
                 }
                 catch { c.Dispose(); throw; }
             }
@@ -221,7 +222,7 @@ namespace Midias
                     var ok = MiniJson.O("t", "ok");
                     if (mode == "pake" || mode == "qr") { c.NewKey = Cr.Rand(32); ok["key"] = Cr.B64(c.NewKey); door.Paired(who, c.NewKey); }
                     c.Send(ok);
-                    return c;
+                    c.Trusted(); return c;
                 }
                 catch { c.Dispose(); throw; }
             }

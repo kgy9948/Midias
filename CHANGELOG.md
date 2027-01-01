@@ -1,5 +1,21 @@
 # 변경 내역
 
+## 0.10.4 (2027-01-01)
+보안을 고친 버전입니다. 모든 기기에서 업데이트해 주세요. 예전 버전 기기와 그대로 함께 쓸 수 있습니다
+- **연결하지 않은 사람이 Midias 를 끌 수 있던 문제를 고쳤습니다.** MusiConnect 에서 '브라우저로도 듣기' 를 켜 둔 동안, 같은 네트워크의 누군가가 일부러 만든 메시지를 보내면 프로그램이 꺼졌습니다 (PC)
+- **말없이 매달린 연결이 다른 기기를 막지 못합니다.** 한 사람이 연결을 잔뜩 열어 두면 내 폰과 PC 가 서로 다시 연결하거나 새로 짝지을 수 없었습니다. 이제 오래된 것부터 내보내고, 누구인지 밝히지 않는 연결은 20초 뒤에 끊습니다
+- 짝지은 기기인 척하는 찾기 신호가 진짜 주소를 밀어내지 못합니다
+- 펼치면 엄청나게 커지는 앨범 그림과 머리글이 이상한 음악 파일을 열지 않습니다
+- 앱 안의 업데이트는 릴리스에 적힌 SHA-256 과 같은 파일만 설치합니다 (PC). 폰은 지금처럼 서명까지 확인하고, 이 앱의 릴리스 주소에서만 받습니다
+
+---
+A security update. Please update on all your devices. It works together with older versions as before
+- **Someone who isn't paired could end Midias.** While "listen in a browser" was on in MusiConnect, a specially made message from the same network closed the program (PC)
+- **Silent connections no longer shut out your devices.** One person holding many connections open could keep your phone and PC from reconnecting or pairing. Now the oldest ones are sent away, and a connection that doesn't say who it is ends after 20 seconds
+- Search signals pretending to be a paired device no longer push out its real address
+- Album art that unfolds to an enormous size and music files with nonsensical headers are not opened
+- The in-app update installs only a file that matches the SHA-256 in the release (PC). Phones keep checking the signature and now download only from this app's release address
+
 ## 0.10.3 (2026-12-26)
 - **Android 0.10.3**: 앱을 켜면 Google 의 'Android 개발자 확인' 제도를 알려 주는 안내가 나옵니다. 이번만 닫기 · 다음 업데이트까지 닫기 · 평생 보지 않기 중에서 고르고, 설정에서 다시 볼 수 있습니다
 - PC 는 버전 번호만 바뀌었습니다

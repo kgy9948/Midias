@@ -23,7 +23,7 @@ namespace Midias
         public static Bitmap Art(string dev, string hash)
         {
             if (hash == null) return null; if (_art.TryGetValue(hash, out var b)) return b; var d = Hub.ArtOf(dev, hash); if (d == null) return null;
-            try { using (var im = Image.FromStream(new MemoryStream(d))) { int s = Math.Min(im.Width, im.Height); b = new Bitmap(s, s, PixelFormat.Format32bppPArgb); using (var g = Graphics.FromImage(b)) g.DrawImage(im, new Rectangle(0, 0, s, s), (im.Width - s) / 2, (im.Height - s) / 2, s, s, GraphicsUnit.Pixel); } if (_art.Count > 60) _art.Clear(); return _art[hash] = b; } catch { return null; }
+            try { using (var im = Image.FromStream(new MemoryStream(d), false, false)) { int s = Math.Min(im.Width, im.Height); if (im.Width > 2000 || im.Height > 2000) return null; b = new Bitmap(s, s, PixelFormat.Format32bppPArgb); using (var g = Graphics.FromImage(b)) g.DrawImage(im, new Rectangle(0, 0, s, s), (im.Width - s) / 2, (im.Height - s) / 2, s, s, GraphicsUnit.Pixel); } if (_art.Count > 60) _art.Clear(); return _art[hash] = b; } catch { return null; }
         }
         static Font _glyph; static float _gs;
         public static Font Glyph(float px) { if (_glyph == null || Math.Abs(_gs - px) > .1) { _gs = px; _glyph = new Font(IconFont, px, GraphicsUnit.Pixel); } return _glyph; }

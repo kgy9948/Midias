@@ -138,6 +138,7 @@ object Updater {
                 if (r.sha256.isEmpty()) runCatching { latestFromApi() }.getOrNull()?.let { if (it.version == r.version) r = r.copy(sha256 = it.sha256, size = if (r.size > 0) r.size else it.size) }
                 dir().listFiles()?.forEach { it.delete() }
                 if (r.size > 0 && dir().usableSpace < r.size + (20L shl 20)) throw Problem(t("저장 공간이 부족해 받지 못했습니다. 공간을 비우고 다시 해 주세요.", "Not enough storage to download. Free some space and try again."))
+                if (base.isEmpty() && !r.url.startsWith("https://github.com/kgy9948/Midias/releases/download/")) throw IOException("url")      // 소식지에 다른 주소가 적혀 있어도 받지 않음
                 val c = connect(r.url)
                 try {
                     if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")

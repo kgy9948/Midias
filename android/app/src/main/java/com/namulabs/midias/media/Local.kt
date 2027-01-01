@@ -32,6 +32,8 @@ class Watcher : NotificationListenerService() {
 object ArtStore {
     private val d = object : LinkedHashMap<String, ByteArray>(32, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, ByteArray>) = size > 60 }
     @Synchronized fun get(h: String?) = h?.let { d[it] }
+    /** 작은 파일이 수만 픽셀로 펼쳐지는 그림은 열지 않음 */
+    fun picture(b: ByteArray): Bitmap? = runCatching { val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }; android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size, o); if (o.outWidth !in 1..2000 || o.outHeight !in 1..2000) null else android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size) }.getOrNull()
     @Synchronized fun keep(h: String, b: ByteArray) { d[h] = b }
     /** 그림을 320 px JPEG 로 줄여 담고 이름(내용 해시)을 돌려줌 */
     fun put(src: Bitmap): String? = runCatching {

@@ -5,7 +5,6 @@ import android.app.*
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.media.MediaMetadata
 import android.media.VolumeProvider
@@ -79,7 +78,7 @@ class MusiService : Service() {
     }
     private fun session(d: Dev, p: com.namulabs.midias.core.Play, art: ByteArray?) {
         dev = d.id; sid = p.sid; var a = 0L; fun can(n: String, f: Long) { if (n in p.can) a = a or f }; can("play", PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PLAY_PAUSE); can("pause", PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE); can("next", PlaybackState.ACTION_SKIP_TO_NEXT); can("prev", PlaybackState.ACTION_SKIP_TO_PREVIOUS); can("seek", PlaybackState.ACTION_SEEK_TO)
-        ms.setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, p.t.title).putString(MediaMetadata.METADATA_KEY_ARTIST, p.t.artist).putString(MediaMetadata.METADATA_KEY_ALBUM, p.t.album).putLong(MediaMetadata.METADATA_KEY_DURATION, (p.t.dur * 1000).toLong()).apply { art?.let { putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, BitmapFactory.decodeByteArray(it, 0, it.size)) } }.build())
+        ms.setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, p.t.title).putString(MediaMetadata.METADATA_KEY_ARTIST, p.t.artist).putString(MediaMetadata.METADATA_KEY_ALBUM, p.t.album).putLong(MediaMetadata.METADATA_KEY_DURATION, (p.t.dur * 1000).toLong()).apply { art?.let { com.namulabs.midias.media.ArtStore.picture(it) }?.let { putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, it) } }.build())
         ms.setPlaybackState(PlaybackState.Builder().setActions(a).setState(if (p.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, (p.now * 1000).toLong(), if (p.playing) p.rate.toFloat() else 0f).build())
         // 폰의 볼륨 단추가 그 기기의 볼륨을 바꾸게
         if (d.s.vol >= 0) { val v = Math.round(d.s.vol / 4f); val o = vol; if (o == null) { vol = object : VolumeProvider(VOLUME_CONTROL_ABSOLUTE, 25, v) { override fun onSetVolumeTo(x: Int) { currentVolume = x; dev?.let { Hub.tap(it, null, "vol", x * 4) } }; override fun onAdjustVolume(k: Int) { if (k != 0) onSetVolumeTo((currentVolume + k).coerceIn(0, 25)) } }.also { ms.setPlaybackToRemote(it) } } else if (o.currentVolume != v) o.currentVolume = v }

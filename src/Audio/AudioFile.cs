@@ -77,7 +77,7 @@ namespace Midias.Audio
         }
         void Format()
         {
-            Com.Check(_r.GetCurrentMediaType(First, out var t)); try { Com.Check(t.GetUINT32(ref RateK, out Rate)); Com.Check(t.GetUINT32(ref ChK, out Ch)); } finally { Com.Free(t); }
+            Com.Check(_r.GetCurrentMediaType(First, out var t)); try { Com.Check(t.GetUINT32(ref RateK, out Rate)); Com.Check(t.GetUINT32(ref ChK, out Ch)); } finally { Com.Free(t); } if (Rate < 1000 || Rate > 1_536_000 || Ch < 1 || Ch > 64) throw new InvalidDataException("rate");      // 말이 안 되는 머리글이 메모리를 다 쓰거나 끝없이 돌지 않게
             _rs = Rate == 48000 ? null : new Resample48(Rate);
         }
         public void Seek(double sec)
@@ -158,13 +158,14 @@ namespace Midias.Audio
     /// <summary>파일의 제목 · 가수 · 앨범 · 그림 (Windows 가 읽어 주는 태그)</summary>
     public static class Tags
     {
+        static string Cut(string s) => s.Length > 300 ? s.Substring(0, 300) : s;
         public static Track Read(string path, out byte[] art, bool cover = true)
         {
             art = null; var t = new Track { Title = Path.GetFileNameWithoutExtension(path) };
             try
             {
                 var f = Await(Windows.Storage.StorageFile.GetFileFromPathAsync(Path.GetFullPath(path))); var m = Await(f.Properties.GetMusicPropertiesAsync());
-                if (!string.IsNullOrWhiteSpace(m.Title)) t.Title = m.Title; t.Artist = !string.IsNullOrWhiteSpace(m.Artist) ? m.Artist : m.AlbumArtist ?? ""; t.Album = m.Album ?? ""; t.Dur = m.Duration.TotalSeconds; if (path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)) Old(path, t);
+                if (!string.IsNullOrWhiteSpace(m.Title)) t.Title = Cut(m.Title); t.Artist = Cut(!string.IsNullOrWhiteSpace(m.Artist) ? m.Artist : m.AlbumArtist ?? ""); t.Album = Cut(m.Album ?? ""); t.Dur = m.Duration.TotalSeconds; if (path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)) Old(path, t);
                 if (cover) using (var th = Await(f.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.MusicView, 300)))
                     if (th != null && th.Type == Windows.Storage.FileProperties.ThumbnailType.Image) using (var s = WindowsRuntimeStreamExtensions(th)) { var ms = new MemoryStream(); s.CopyTo(ms); art = ms.ToArray(); }
             }
