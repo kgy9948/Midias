@@ -44,6 +44,7 @@ namespace Midias
     /// <summary>둥근 아이콘 단추 (키보드 · 화면 읽기 프로그램 지원)</summary>
     public class IconBtn : Control
     {
+        internal Theme CaptionTheme;
         public string Icon; public bool Solid, On; bool _h, _d; public float Px = 16;
         public IconBtn(string icon, string name, int size = 36, bool solid = false) { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.Selectable | ControlStyles.SupportsTransparentBackColor, true); BackColor = Color.Transparent; Icon = icon; Solid = solid; Size = new Size(T.Dpi(size), T.Dpi(size)); AccessibleName = I18n.T(name); AccessibleRole = AccessibleRole.PushButton; TabStop = true; Cursor = Cursors.Hand; Tip.Set(this, I18n.T(name)); }
         public void Set(string icon, bool on, bool enabled, string name = null) { if (Icon == icon && On == on && Enabled == enabled) return; Icon = icon; On = on; Enabled = enabled; if (name != null) { AccessibleName = I18n.T(name); Tip.Set(this, I18n.T(name)); } Invalidate(); }
@@ -55,7 +56,7 @@ namespace Midias
         protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) { e.Handled = true; OnClick(EventArgs.Empty); } base.OnKeyDown(e); }
         protected override void OnPaint(PaintEventArgs e)
         {
-            var t = T.Cur; var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; var r = new RectangleF(1, 1, Width - 3, Height - 3); var bg = Solid ? (_h ? t.AccentHover : t.Accent) : _d ? t.Pressed : _h ? t.Hover : Color.Transparent; if (!Enabled) bg = Solid ? t.Surface2 : Color.Transparent;
+            var t = CaptionTheme ?? T.Cur; var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; var r = new RectangleF(1, 1, Width - 3, Height - 3); var bg = Solid ? (_h ? t.AccentHover : t.Accent) : _d ? t.Pressed : _h ? t.Hover : Color.Transparent; if (!Enabled) bg = Solid ? t.Surface2 : Color.Transparent;
             if (bg.A > 0) using (var b = new SolidBrush(bg)) g.FillEllipse(b, r); if (Focused && ShowFocusCues) using (var p = new Pen(t.Accent, T.Dpi(2))) g.DrawEllipse(p, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
             Ui.DrawGlyph(g, Icon, new RectangleF(0, 0, Width, Height), !Enabled ? Kit.Mix(t.SubText, t.Surface, .55) : Solid ? t.AccentText : On ? t.Accent : t.Text, T.Dpi((int)Px));
             if (On && !Solid) using (var b = new SolidBrush(t.Accent)) g.FillEllipse(b, Width / 2f - T.Dpi(2), Height - T.Dpi(6), T.Dpi(4), T.Dpi(4));
@@ -66,6 +67,7 @@ namespace Midias
     /// <summary>끌어서 옮기는 얇은 막대: 재생 위치 · 볼륨. 놓을 때 한 번만 알림(Commit), 끄는 중에는 Moving</summary>
     public class SeekBar : Control
     {
+        internal Theme CaptionTheme;
         double _v, _drag; bool _on, _h; public double Max = 1, Step = 5; public event Action<double> Commit, Moving; public bool Can = true;
         public SeekBar(string name) { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.Selectable | ControlStyles.SupportsTransparentBackColor | ControlStyles.ResizeRedraw, true); BackColor = Color.Transparent; Height = T.Dpi(22); AccessibleName = I18n.T(name); AccessibleRole = AccessibleRole.Slider; TabStop = true; }
         public double Value { get => _on ? _drag : _v; set { if (_on || Math.Abs(_v - value) < Max / 4000) return; _v = value; Invalidate(); } } public bool Dragging => _on;
@@ -78,7 +80,7 @@ namespace Midias
         protected override void OnKeyDown(KeyEventArgs e) { if (Can && (e.KeyCode == Keys.Left || e.KeyCode == Keys.Right)) { _v = Math.Max(0, Math.Min(Max, _v + (e.KeyCode == Keys.Left ? -Step : Step))); Commit?.Invoke(_v); Invalidate(); e.Handled = true; } base.OnKeyDown(e); }
         protected override void OnPaint(PaintEventArgs e)
         {
-            var t = T.Cur; var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; float x0 = T.Dpi(7), w = Width - T.Dpi(14), y = Height / 2f, h = T.Dpi(4), k = (float)(Max > 0 ? Math.Max(0, Math.Min(1, Value / Max)) : 0);
+            var t = CaptionTheme ?? T.Cur; var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; float x0 = T.Dpi(7), w = Width - T.Dpi(14), y = Height / 2f, h = T.Dpi(4), k = (float)(Max > 0 ? Math.Max(0, Math.Min(1, Value / Max)) : 0);
             using (var p = Theme.RoundRect(new RectangleF(x0, y - h / 2, w, h), h / 2)) using (var b = new SolidBrush(Kit.Mix(t.Surface, t.Text, .16))) g.FillPath(b, p); if (k > 0) using (var p = Theme.RoundRect(new RectangleF(x0, y - h / 2, Math.Max(h, w * k), h), h / 2)) using (var b = new SolidBrush(Can || Max == 100 ? t.Accent : t.SubText)) g.FillPath(b, p);
             if (Can && (_h || _on || Focused)) { float d = T.Dpi(12); using (var b = new SolidBrush(t.Accent)) g.FillEllipse(b, x0 + w * k - d / 2, y - d / 2, d, d); if (Focused && ShowFocusCues) using (var p = new Pen(t.Accent, T.Dpi(1))) g.DrawEllipse(p, x0 + w * k - d / 2 - T.Dpi(3), y - d / 2 - T.Dpi(3), d + T.Dpi(6), d + T.Dpi(6)); }
         }

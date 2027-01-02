@@ -232,14 +232,15 @@ namespace Midias
             Begin(() => "l"); var box = new StackPanel { Spacing = 10, Margin = new Thickness(0, 0, 12, 60) }; var sc = new ScrollViewer { Content = box }; var head = Raw("", true); IBrush ink = T.Accent; string mood = ""; int at = -2; var lines = new List<TextBlock>(); string shown = null; _lt?.Stop(); var tm = _lt = new DispatcherTimer();
             (Dev d, Play p) Now_() { var ds = Hub.Devs().Where(d => d.Online).ToList(); var d = ds.FirstOrDefault(x => x.Id == _lyr.dev && x.S.Plays.Any(p => p.Sid == _lyr.sid)); if (d != null) return (d, d.S.Plays.First(p => p.Sid == _lyr.sid)); d = ds.FirstOrDefault(x => x.S.Main?.Playing == true) ?? ds.FirstOrDefault(x => x.S.Main != null); return (d, d?.S.Main); }
             void Fill(string say) { box.Children.Clear(); lines.Clear(); at = -2; if (_ly == null) { box.Children.Add(L.Text(say, true)); if (!Lyrics.Online) box.Children.Add(new TCard().Full(L.Text("같은 음원은 한국어 가사를 먼저 찾습니다. 내 .ko.lrc와 .lrc 파일을 우선합니다. 인터넷 검색 시 곡명, 가수, 앨범, 재생 길이를 LRCLIB에 보냅니다.", true), Bind("lyrics.online", false, "없으면 인터넷(LRCLIB)에서 찾기", _b => { _lyKey = null; Up(); }))); return; } if (_ly.From == "original") box.Children.Add(L.Text("원곡 참고용 · 자동 넘김 꺼짐", true)); foreach (var x in _ly.Lines) { var t = Raw(x.Value.Length > 0 ? x.Value : "♪"); t.FontSize = 18; t.Foreground = _ly.Synced ? T.SubText : mood == "" ? T.Text : ink;
-                    if (mood != "") t.FontFamily = new FontFamily(mood == "game" ? "monospace" : mood == "energy" ? "sans-serif" : "serif"); lines.Add(t); box.Children.Add(t); } }
+                    if (mood != "") t.FontFamily = new FontFamily(mood == "game" || mood == "pixel" ? "monospace" : mood == "soft" || mood == "cinema" || mood == "jazz" ? "serif" : "sans-serif"); if (mood != "") { t.TextAlignment = mood == "game" || mood == "energy" ? TextAlignment.Left : TextAlignment.Center; t.FontSize = mood == "meme" ? 23 : 19; }
+                    lines.Add(t); box.Children.Add(t); } }
             async void Up()
             {
                 if (Page != "lyrics" && Page != null) { tm.Stop(); return; } var (d, p) = Now_(); if (p == null) { head.Text = ""; if (shown != "") { shown = ""; _ly = null; _lyKey = null; Fill("재생 중인 음악이 없습니다"); } tm.Stop(); return; } mood = LyricMood.Of(p.T);
                 ink = mood == "" ? T.Accent : new SolidColorBrush(Color.FromUInt32(0xff000000u | (uint)LyricMood.Ink(mood, T.Cur.Dark)));
                 string k = p.T.Key + "|" + (int)p.T.Dur + "|" + mood; head.Text = p.T.Title + (p.T.Artist != "" ? " — " + p.T.Artist : "") + "  ·  " + d.Name;
                 if (k != _lyKey) { if (_lyBusy) return; _lyBusy = true; _lyKey = k; _ly = null; shown = k; Fill("가사를 찾는 중…"); try { var g = await Task.Run(() => Lyrics.Get(p.T)); _ly = g; } catch (Exception ex) { Kit.Log("가사: " + ex.Message); } _lyBusy = false; Fill("이 곡의 가사를 찾지 못했습니다."); } else if (shown != k) { shown = k; Fill("이 곡의 가사를 찾지 못했습니다."); }
-                if (_ly?.Synced != true) { tm.Stop(); return; } double pos = LyricView.Pos(d, p) + _ly.Off(p.T.Dur); int i = _ly.At(pos, at); if (i != at) { if (at >= 0 && at < lines.Count) { lines[at].Foreground = T.SubText; lines[at].FontWeight = FontWeight.Normal; } at = i; if (i >= 0 && i < lines.Count) { lines[i].Foreground = ink; lines[i].FontWeight = FontWeight.SemiBold; var y = lines[i].Bounds.Y - sc.Viewport.Height * .4; sc.Offset = new Vector(0, Math.Max(0, y)); } } if (!p.Playing || !Seen) { tm.Stop(); return; } tm.Interval = TimeSpan.FromSeconds(Math.Clamp(_ly.Next(pos) / Math.Max(.1, p.Rate), .03, 1)); tm.Start();      // 다음 줄이 시작될 때 깨어남
+                if (_ly?.Synced != true) { tm.Stop(); return; } double pos = LyricView.Pos(d, p) + _ly.Off(p.T.Dur); int i = _ly.At(pos, at); if (i != at) { if (at >= 0 && at < lines.Count) { lines[at].Background = null; lines[at].Foreground = T.SubText; lines[at].FontWeight = FontWeight.Normal; } at = i; if (i >= 0 && i < lines.Count) { lines[i].Background = mood == "" ? null : new SolidColorBrush(Color.FromUInt32(0x24000000u | (uint)LyricMood.Ink(mood, T.Cur.Dark))); lines[i].Foreground = ink; lines[i].FontWeight = FontWeight.SemiBold; var y = lines[i].Bounds.Y - sc.Viewport.Height * .4; sc.Offset = new Vector(0, Math.Max(0, y)); } } if (!p.Playing || !Seen) { tm.Stop(); return; } tm.Interval = TimeSpan.FromSeconds(Math.Clamp(_ly.Next(pos) / Math.Max(.1, p.Rate), .03, 1)); tm.Start();      // 다음 줄이 시작될 때 깨어남
             }
             tm.Tick += (s, e) => Up(); _live.Add(Up); Dispatcher.UIThread.Post(Up); void Shift(int ms) { var (_, p) = Now_(); if (p == null) return; LyricSync.SetSong(p.T, LyricSync.Song(p.T) + ms); Toast(LyricView.Say(LyricSync.Song(p.T))); at = -2; Up(); }
             return FillPage("가사", null, sc, L.Row(head, new TButton("0.1초 빠르게", BtnKind.Ghost, "minus", () => Shift(-100)), new TButton("0.1초 늦게", BtnKind.Ghost, "plus", () => Shift(100)), new TButton("가사 폴더 열기", BtnKind.Ghost, "folder", () => Kit.Open(Lyrics.Dir))));
@@ -288,6 +289,12 @@ namespace Midias
                     key = null; text.Text = I18n.T("재생 중인 음악 없음"); info.Text = ""; return;
                 }
                 var song = current.T;
+                string mood = LyricMood.Of(song);
+                text.Foreground = mood == "" ? T.Accent : new SolidColorBrush(Color.FromUInt32(0xff000000u | (uint)LyricMood.Ink(mood, T.Cur.Dark)));
+                text.FontFamily = mood == "" ? NowApp.Font : new FontFamily(mood == "game" || mood == "pixel" ? "monospace" : mood == "soft" || mood == "cinema" || mood == "jazz" ? "serif" : "sans-serif");
+                text.FontWeight = mood == "meme" || mood == "mono" ? FontWeight.Black : FontWeight.SemiBold;
+                text.TextAlignment = mood == "game" || mood == "energy" ? TextAlignment.Left : TextAlignment.Center;
+                win.Background = mood == "" ? T.Surface : new SolidColorBrush(Color.FromUInt32((T.Cur.Dark ? 0xff000000u : 0xffdededeu) + (((uint)LyricMood.Ink(mood,T.Cur.Dark) & 0xf8f8f8u) >> 3)));
                 if (mode == 1 || mode == 3)
                 {
                     text.Text = song.Title;
@@ -309,9 +316,6 @@ namespace Midias
                     if (lyric == null) text.Text = I18n.T("이 곡의 가사를 찾지 못했습니다.");
                 }
                 if (lyric == null) return;
-                string mood = LyricMood.Of(song);
-                text.Foreground = mood == "" ? T.Accent : new SolidColorBrush(Color.FromUInt32(0xff000000u | (uint)LyricMood.Ink(mood, T.Cur.Dark)));
-                text.FontFamily = mood == "" ? NowApp.Font : new FontFamily(mood == "game" ? "monospace" : mood == "energy" ? "sans-serif" : "serif");
                 if (!lyric.Synced) { text.Text = string.Join("\n", lyric.Lines.Select(x => x.Value)); return; }
                 var index = Math.Max(0, lyric.At(LyricView.Pos(device, current)));
                 text.Text = lyric.Lines[index].Value;

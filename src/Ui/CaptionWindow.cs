@@ -11,18 +11,127 @@ namespace Midias
     internal sealed class CaptionStyle : IDisposable
     {
         string last;
+        public string Mood => theme == null ? "" : last;
+        Theme source;
+        string songKey, pref, lastChoice;
+        static readonly string[] Labels = { "AUTO", "MEME / IMPACT", "MEME / PIXEL", "MEME / MONO", "CINEMA", "ARCADE", "ACOUSTIC", "AMPLIFY", "JAZZ", "POP", "MIDNIGHT", "OFF" };
+        public static void Menu(ContextMenuStrip m, Track song, Action refresh)
+        {
+            if (song == null) return;
+            var key = LyricMood.Pref(song);
+            var choice = Kit.Get(key, "auto");
+            var sub = new ToolStripMenuItem(I18n.T("이 곡의 디자인"));
+            for (int i = 0; i < Labels.Length; i++)
+            {
+                var value = LyricMood.Styles[i];
+                var label = Labels[i];
+                if (i == 0) label += "  ·  " + Labels[Array.IndexOf(LyricMood.Styles, LyricMood.Auto(song))];
+                sub.DropDownItems.Add(new ToolStripMenuItem(label, null, (s,e) =>
+                {
+                    Kit.Set(key, value);
+                    if (value != "off") Kit.Set("lyrics.mood", true);
+                    refresh();
+                }) { Checked = choice == value });
+            }
+            m.Items.Add(sub);
+        }
+        public void Stage(Graphics g, Rectangle r, int line)
+        {
+            if (theme == null || r.Width < 2 || r.Height < 2) return;
+            var a = theme.Accent;
+            int u = Math.Max(2,T.Dpi(4));
+            using (var fill = new System.Drawing.Drawing2D.LinearGradientBrush(r, theme.Window,
+                Kit.Mix(theme.Window, a, last == "mono" ? .02 : .16), last == "energy" ? 26f : 110f))
+                g.FillRectangle(fill, r);
+            using (var b = new SolidBrush(a))
+            using (var pen = new Pen(Kit.Mix(theme.Window,a,.45f), Math.Max(1,u/3)))
+            {
+                if (last == "cinema" || last == "jazz")
+                {
+                    g.DrawRectangle(pen, u*2, u*2, r.Width-u*4, r.Height-u*4);
+                    for (int x=4*u; x<r.Width-3*u; x+=u*4)
+                        if (last == "cinema") { g.FillRectangle(b,x,u/2,u*2,u); g.FillRectangle(b,x,r.Height-2*u,u*2,u); }
+                }
+                else if (last == "pixel" || last == "game")
+                {
+                    for (int x=2*u; x<r.Width-2*u; x+=3*u)
+                    {
+                        b.Color = last == "pixel" ? new[] { Color.HotPink, Color.Gold, Color.Turquoise, Color.MediumPurple }[(x/(3*u))%4] : a;
+                        g.FillRectangle(b,x,u,u*2,u); g.FillRectangle(b,x,r.Height-2*u,u*2,u);
+                    }
+                }
+                else if (last == "energy" || last == "meme" || last == "mono")
+                {
+                    g.FillRectangle(b,0,0,r.Width,u);
+                    g.FillRectangle(b,0,r.Height-u,r.Width,u);
+                    for (int y=3*u; y<r.Height-3*u; y+=4*u) g.DrawLine(pen,0,y+u*2,u*2,y);
+                }
+                else
+                {
+                    for (int i=0;i<5;i++)
+                        g.DrawEllipse(pen,r.Width-r.Height/2+i*u,-r.Height/2+i*u,r.Height,r.Height);
+                }
+            }
+        }
+        public void Band(Graphics g, Rectangle r, int line, string body)
+        {
+            if (theme == null) return;
+            int u = Math.Max(2,T.Dpi(4));
+            var a = theme.Accent;
+            if (last == "pixel" || last == "pop")
+                a = new[] { a, theme.Dark ? Color.Turquoise : Color.Teal, theme.Dark ? Color.Gold : Color.Maroon }[Math.Max(0,line)%3];
+            string text = (body ?? "").TrimEnd();
+            bool punch = text.EndsWith("!") || text.EndsWith("！") || text.EndsWith("?");
+            if (punch && last != "mono") a = Kit.Mix(a,theme.Dark ? Color.Gold : Color.Maroon,.5);
+            using (var fill = new SolidBrush(Kit.Mix(theme.Window,a,punch ? .29 : .16)))
+            using (var edge = new SolidBrush(a))
+            {
+                g.FillRectangle(fill,r);
+                if (last == "game" || last == "energy" || last == "pixel")
+                {
+                    int count = Math.Min(Math.Min(32, r.Width/(u*3)),Math.Max(1,text.Length));
+                    for (int j=0; j<count; j++)
+                        g.FillRectangle(edge,r.Left+u*2+j*u*3,r.Bottom-2,u*2,2);
+                }
+                if (last == "cinema" || last == "soft" || last == "jazz")
+                    g.FillRectangle(edge,r.Left+r.Width/3,r.Bottom-2,r.Width/3,2);
+                else
+                {
+                    g.FillRectangle(edge,r.Left,r.Top,u,r.Height);
+                    g.FillRectangle(edge,r.Right-u,r.Top,u,r.Height);
+                }
+            }
+        }
+        public TextFormatFlags Align => Mood == "game" || Mood == "energy" || Mood == "jazz" ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter;
+        public Font Lead(Theme t, string body) => theme == null ? t.CardTitle : body.Length <= 12 ? t.Huge : t.Header;
         Theme theme;
         public Theme Resolve(Track song)
         {
+            if (!LyricMood.Enabled || song == null) { Dispose(); return T.Cur; }
+            string key = song.Title + "|" + song.Artist + "|" + song.Album + "|" + song.Dur;
+            if (key != songKey) { pref = LyricMood.Pref(song); songKey = key; last = null; }
+            string choice = Kit.Get(pref, "auto");
+            if (theme != null && last != null && source == T.Cur && choice == lastChoice) return theme;
+            lastChoice = choice;
             string mood = LyricMood.Of(song);
             if (mood == "") { Dispose(); return T.Cur; }
-            if (theme != null && last == mood) return theme;
+            source = T.Cur;
             Dispose();
             last = mood;
             theme = T.Cur.Clone();
             theme.Accent = Theme.C(LyricMood.Ink(mood, theme.Dark));
-            theme.Window = theme.Surface = Kit.Mix(T.Cur.Window, theme.Accent, .07);
-            string[] faces = mood == "game" ? new[] { "Consolas", "D2Coding" } :
+            theme.AccentHover = Kit.Mix(theme.Accent, theme.Dark ? Color.White : Color.Black, .18);
+            int bg = mood == "cinema" ? 0x20170E : mood == "meme" ? 0x281439 : mood == "pixel" ? 0x211647 :
+                mood == "game" ? 0x05232D : mood == "soft" ? 0x202039 : mood == "jazz" ? 0x331815 :
+                mood == "pop" ? 0x35152E : mood == "energy" ? 0x290B19 : mood == "mono" ? 0x080808 : 0x0C1C38;
+            theme.Window = theme.Surface = theme.Dark ? Theme.C(bg) : Kit.Mix(Color.White, theme.Accent, .09);
+            theme.FontSize += mood == "meme" || mood == "mono" ? 3 : 1;
+            string[] faces = mood == "meme" ? new[] { "Impact", "Arial Black" } :
+                mood == "mono" ? new[] { "Arial Black", "Segoe UI Black" } :
+                mood == "pop" ? new[] { "Trebuchet MS", "Malgun Gothic" } :
+                mood == "night" ? new[] { "Segoe UI Semibold", "Malgun Gothic" } :
+                mood == "pixel" ? new[] { "Lucida Console", "Consolas" } :
+                mood == "game" ? new[] { "Consolas", "D2Coding" } :
                 mood == "energy" ? new[] { "Arial", "Malgun Gothic" } :
                 new[] { "Batang", "바탕", "Georgia" };
             theme.FontName = faces.FirstOrDefault(f => Theme.InstalledFamilies.Contains(f)) ?? T.Cur.FontName;
@@ -134,9 +243,10 @@ namespace Midias
             var m = new ContextMenuStrip { Renderer = new TMenuRenderer(), Font = T.Cur.Font };
             AddModes(m.Items, device, session);
             m.Items.Add(new ToolStripMenuItem(I18n.T("위치 고정"), null, (s,e) => locked = !locked) { Checked = locked });
+            CaptionStyle.Menu(m, track?.T, RefreshState);
+            m.Items.Add(new ToolStripMenuItem(I18n.T("곡에 맞춰 가사 꾸미기"), null, (s,e) => { Kit.Set("lyrics.mood", !LyricMood.Enabled); RefreshState(); }) { Checked = LyricMood.Enabled });
             if (mode == 0 || mode == 2)
             {
-                m.Items.Add(new ToolStripMenuItem(I18n.T("곡에 맞춰 가사 꾸미기"), null, (s,e) => { Kit.Set("lyrics.mood", !LyricMood.Enabled); Invalidate(); }) { Checked = LyricMood.Enabled });
                 m.Items.Add(I18n.T("한 줄 보기 전환"), null, (s,e) => { rows = rows == 1 ? (mode == 0 ? 5 : 2) : 1; Invalidate(); });
                 if (track != null) LyricsForm.AddSearch(m, track.T.Copy());
                 m.Items.Add(I18n.T("가사 다시 찾기"), null, (s,e) => { key = null; RefreshState(); });
@@ -165,6 +275,13 @@ namespace Midias
                 seek.Can = track?.Can.Contains("seek") == true && track.T.Dur > 0;
                 seek.Max = Math.Max(1, track?.T.Dur ?? 0); seek.Value = track?.Now ?? 0;
             }
+            var colors = style.Resolve(track?.T);
+            if (mode == 3 && play.CaptionTheme != colors)
+            {
+                prev.CaptionTheme = next.CaptionTheme = play.CaptionTheme = seek.CaptionTheme = colors;
+                Invalidate(true);
+            }
+            if (BackColor != colors.Surface) { BackColor = colors.Surface; Invalidate(); }
             if (mode == 1 || mode == 3)
             {
                 var stamp = track == null ? "" : track.T.Title + "|" + track.T.Artist + "|" + track.Playing + "|" + (int)track.Now + "|" + (int)track.T.Dur;
@@ -172,8 +289,6 @@ namespace Midias
                 return;
             }
             string identity = track == null ? "" : dev.Id + "|" + track.Sid + "|" + track.T.Title + "|" + track.T.Artist + "|" + track.T.Album + "|" + Math.Round(track.T.Dur);
-            var colors = style.Resolve(track?.T);
-            if (BackColor != colors.Surface) { BackColor = colors.Surface; Invalidate(); }
             if (key != identity)
             {
                 key = identity; line = -1; lyrics = null; int n = ++request;
@@ -197,7 +312,7 @@ namespace Midias
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            var g = e.Graphics; var t = mode == 0 || mode == 2 ? style.Resolve(track?.T) : T.Cur;
+            var g = e.Graphics; var t = style.Resolve(track?.T); style.Stage(g, ClientRectangle, line);
             using (var pen = new Pen(t.Border)) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
             void Label(string text, Font font, Color color, int y, int h) =>
                 TextRenderer.DrawText(g, text, font, new Rectangle(T.Dpi(12),y,Width-T.Dpi(24),h), color,
@@ -221,8 +336,14 @@ namespace Midias
                 Font font = i != line ? t.Font : zoom == 0 ? t.Bold : zoom == 1 ? t.Header : t.Huge;
                 var body = lyrics.Lines[i].Value;
                 var bounds = new Rectangle(T.Dpi(16), T.Dpi(5) + j * h, Width - T.Dpi(32), h);
-                const TextFormatFlags flags = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+                if (style.Mood != "")
+                {
+                    bounds.Inflate(-T.Dpi(8), -T.Dpi(3));
+                    if (i == line) style.Band(g, Rectangle.Inflate(bounds, T.Dpi(8), 0), line, body);
+                }
+                TextFormatFlags flags = style.Align | TextFormatFlags.VerticalCenter |
                     TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis;
+                if (i == line && zoom == 1 && style.Mood != "" && body.Length <= 12) font = t.Huge;
                 if (TextRenderer.MeasureText(g, body, font, new Size(bounds.Width, int.MaxValue), flags).Height > h)
                     font = t.Font;
                 TextRenderer.DrawText(g, body, font, bounds, i == line ? t.Accent : t.SubText, flags);

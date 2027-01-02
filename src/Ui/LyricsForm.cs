@@ -128,6 +128,7 @@ namespace Midias
             m.Items.Add(I(I18n.T("곡에 맞춰 가사 꾸미기"), () => { Kit.Set("lyrics.mood", !LyricMood.Enabled); Sync(); }, true, LyricMood.Enabled));
             CaptionWindow.AddModes(m.Items, d.Id, p.Sid);
             if (Lyrics.Online && _l == null) m.Items.Add(I(I18n.T("가사 다시 찾기"), () => Load(p), !_busy));
+            CaptionStyle.Menu(m, p.T.Copy(), Sync);
             AddSearch(m, p.T.Copy());
             var other = I(I18n.T(Lyrics.Online ? "다른 버전의 가사 고르기" : "다른 버전의 가사 고르기 (설정 › 가사에서 인터넷 찾기를 켜 주세요)"), null, Lyrics.Online && _l?.From != "file" && _l?.From != "mine"); if (other.Enabled) { other.DropDownItems.Add(I(I18n.T("가사를 찾는 중…"), null, false)); bool asked = false; other.DropDownOpening += (s, x) => { if (asked) return; asked = true; Versions(other, p.T.Copy()); }; } m.Items.Add(other);
             if (_l != null && _l.From != "mine") m.Items.Add(I(I18n.T("줄마다 시각 새로 넣기"), TapStart, _tap == null)); if (_l?.From == "mine") m.Items.Add(I(I18n.T("내가 넣은 시각 지우기"), () => { Lyrics.DropMine(p.T); _key = null; Sync(); }));
@@ -173,13 +174,16 @@ namespace Midias
         }
         void Draw(Graphics g)
         {
-            var t = lyricTheme ?? T.Cur; Theme.HQ(g); int pad = T.Dpi(28), w = _c.Width - pad * 2; _hit.Clear(); if (_tap != null) { DrawTap(g); return; } const TextFormatFlags F = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix;
+            var t = lyricTheme ?? T.Cur; Theme.HQ(g); int pad = T.Dpi(28), w = _c.Width - pad * 2; _hit.Clear(); if (_tap != null) { DrawTap(g); return; }
+            style.Stage(g, _c.ClientRectangle, _at);
+            TextFormatFlags F = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix;
+            if (style.Mood != "") F |= style.Align;
             if (_l == null) { TextRenderer.DrawText(g, I18n.T(_busy ? "가사를 찾는 중…" : Lyrics.Online ? searchFailed ? "가사 검색에 실패했습니다. ⋯에서 다시 시도하세요." : "LRCLIB에 일치하는 가사가 없습니다. ⋯에서 다른 버전이나 벅스 검색을 선택하세요." : "가사 파일이 없습니다. 설정 › 가사에서 인터넷 찾기를 켤 수 있습니다."), t.Font, new Rectangle(pad, 0, w, _c.Height), t.SubText, F | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter); return; }
             int gap = T.Dpi(12); if (!_l.Synced) { int y = T.Dpi(24) - (int)_y;
                 if (_l.From == "original") { TextRenderer.DrawText(g, I18n.T("원곡 참고용 · 자동 넘김 꺼짐"), t.Small, new Rectangle(pad, y, w, T.Fh(24)), t.Accent, F); y += T.Fh(32); } foreach (var l in _l.Lines) { int h = Math.Max(T.Dpi(12), TextRenderer.MeasureText(g, l.Value, t.Font, new Size(w, 0), F).Height); if (y + h > 0 && y < _c.Height) TextRenderer.DrawText(g, l.Value, t.Font, new Rectangle(pad, y, w, h), t.Text, F); y += h + gap / 2; } return; }
             int High(int i, Font f) => Math.Max(T.Dpi(14), TextRenderer.MeasureText(g, _l.Lines[i].Value == "" ? "♪" : _l.Lines[i].Value, f, new Size(w, 0), F).Height) + gap;
-            if (_hs == null || _hsOf != _l || _hsW != w) { _hsOf = _l; _hsW = w; _hs = _l.Lines.Select((x, i) => High(i, t.Font)).ToArray(); } var hs = (int[])_hs.Clone(); if (_at >= 0 && _at < hs.Length) hs[_at] = High(_at, t.CardTitle);
-            int a = Math.Max(0, _at), top = _c.Height * 2 / 5 - hs.Take(a).Sum(); for (int i = 0; i < hs.Length; i++) { if (top + hs[i] > 0 && top < _c.Height) { var r = new Rectangle(pad, top, w, hs[i]); TextRenderer.DrawText(g, _l.Lines[i].Value == "" ? "♪" : _l.Lines[i].Value, i == _at ? t.CardTitle : t.Font, r, i == _at ? t.Accent : i < _at ? Kit.Mix(t.SubText, t.Window, .35) : t.SubText, F); _hit.Add(new KeyValuePair<Rectangle, int>(r, i)); } top += hs[i]; }
+            if (_hs == null || _hsOf != _l || _hsW != w) { _hsOf = _l; _hsW = w; _hs = _l.Lines.Select((x, i) => High(i, t.Font)).ToArray(); } var hs = (int[])_hs.Clone(); if (_at >= 0 && _at < hs.Length) hs[_at] = High(_at, style.Lead(t, _l.Lines[_at].Value));
+            int a = Math.Max(0, _at), top = _c.Height * 2 / 5 - hs.Take(a).Sum(); for (int i = 0; i < hs.Length; i++) { if (top + hs[i] > 0 && top < _c.Height) { var r = new Rectangle(pad, top, w, hs[i]); if (i == _at) style.Band(g, Rectangle.Inflate(r, T.Dpi(10), 0), i, _l.Lines[i].Value); TextRenderer.DrawText(g, _l.Lines[i].Value == "" ? "♪" : _l.Lines[i].Value, i == _at ? style.Lead(t, _l.Lines[i].Value) : t.Font, r, i == _at ? t.Accent : i < _at ? Kit.Mix(t.SubText, t.Window, .35) : t.SubText, F); _hit.Add(new KeyValuePair<Rectangle, int>(r, i)); } top += hs[i]; }
             if (Trace != null && _seen != _at) { _seen = _at; try { File.AppendAllText(Trace, Mono.True + "\t" + (_at < 0 ? -1 : _l.Lines[_at].Key).ToString(System.Globalization.CultureInfo.InvariantCulture) + "\t" + _key + "\n"); } catch { } }
         }
     }

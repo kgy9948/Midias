@@ -68,10 +68,39 @@ namespace Midias
     public static class LyricMood
     {
         public static bool Enabled => Kit.GetBool("lyrics.mood", false);
-        public static string Of(Track t) => t == null || !Enabled ? "" : Detect(t.Title + " " + t.Album);
+        public static readonly string[] Styles = { "auto", "meme", "pixel", "mono", "cinema", "game", "soft", "energy", "jazz", "pop", "night", "off" };
+        public static string Pref(Track t) => "lyrics.design." + Cr.Hex(Cr.Sha(Cr.U(t.Key)), 12);
+        public static string Of(Track t)
+        {
+            if (t == null || !Enabled) return "";
+            var choice = Kit.Get(Pref(t), "auto");
+            if (choice == "off") return "";
+            return choice != "auto" && Styles.Contains(choice) ? choice : Auto(t);
+        }
+        internal static string Auto(Track t)
+        {
+            string id = Track.Norm(Lyrics.OriginalTitle(t.Title ?? ""));
+            string artist = Track.Norm(t.Artist);
+            if (id == "nyancat" || id == "nyanyanyanyanyanyanya" || id == "caramelldansen" || id == "runninginthe90s") return "pixel";
+            if (id == "badapple" || id == "badapplefeatnomico" || id == "coffindance" ||
+                id == "astronomia" && (artist.Contains("vicetone") || artist.Contains("tonyigy"))) return "mono";
+            if (id == "nevergonnagiveyouup" || id == "rickroll" || id == "gangnamstyle" || id == "강남스타일" ||
+                id == "trololo" || id == "wearenumberone" || id == "bakamitai" || id == "ばかみたい" ||
+                id == "allstar" && artist.Contains("smashmouth") || id == "sandstorm" && artist.Contains("darude") ||
+                id == "shootingstars" && artist.Contains("bagraiders")) return "meme";
+            if (id == "lifewillchange" && artist.Contains("lyn") || id == "lastsurprise" && artist.Contains("lyn") ||
+                id == "kakera" && (Lyrics.KakeraHint(t) || artist.Contains("clth"))) return "game";
+            string known = Detect(t.Title + " " + t.Album);
+            return known != "" ? known : "night";
+        }
         public static string Detect(string meta)
         {
-            var s = meta.ToLowerInvariant();
+            var s = meta.Normalize(NormalizationForm.FormKC).ToLowerInvariant();
+            if (Regex.IsMatch(s, @"\b(persona [345]|djmax|game ost|game soundtrack|final fantasy|undertale|genshin impact|minecraft|arcade|bgm)\b|페르소나|게임\s*(음악|ost)|원신|ゲーム音楽")) return "game";
+            if (Regex.IsMatch(s, @"\b(jazz|swing|bossa nova|blues|saxophone)\b|재즈|보사노바")) return "jazz";
+            if (Regex.IsMatch(s, @"\b(k-?pop|j-?pop|synthpop|idol|pop)\b|아이돌|케이팝")) return "pop";
+            if (Regex.IsMatch(s, @"\b(hip hop|hip-hop|rap|phonk|punk|dubstep)\b|힙합|록밴드")) return "energy";
+            if (Regex.IsMatch(s, @"\b(anime|drama|movie|film score)\b|애니메이션|드라마|극장판|오프닝|엔딩|주제곡|ost\s*\d")) return "cinema";
             if (Regex.IsMatch(s, @"\b(ost|o\.s\.t|soundtrack|original score|ending theme|opening theme|dmrv)\b|사운드트랙|오리지널 스코어|주제가|サントラ")) return "cinema";
             if (Regex.IsMatch(s, @"\b(bgm|game music|battle|arcade|8.bit|chiptune|djmax)\b|게임 음악|전투|ゲーム音楽")) return "game";
             if (Regex.IsMatch(s, @"\b(acoustic|ballad|piano|calm|sleep|lo.fi|chill)\b|발라드|피아노|어쿠스틱|자장가")) return "soft";
@@ -79,6 +108,12 @@ namespace Midias
             return "";
         }
         public static int Ink(string mood, bool dark) =>
+            mood == "meme" ? (dark ? 0xFFE336 : 0x832E00) :
+            mood == "pixel" ? (dark ? 0xFF96DE : 0x922175) :
+            mood == "mono" ? (dark ? 0xFFFFFF : 0x151515) :
+            mood == "night" ? (dark ? 0x91D6FF : 0x19437D) :
+            mood == "jazz" ? (dark ? 0xF6BC82 : 0x833F00) :
+            mood == "pop" ? (dark ? 0xFFAFCD : 0x9A1853) :
             mood == "cinema" ? (dark ? 0xFFD98C : 0x7B4C00) :
             mood == "game" ? (dark ? 0x65E6DC : 0x006561) :
             mood == "soft" ? (dark ? 0xC0C9FF : 0x454897) :

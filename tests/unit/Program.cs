@@ -193,6 +193,13 @@ namespace Midias.Tests
             testSong.Artist = "Release";
             Is(Lyrics.Alternatives(testSong, new[]{ bilingual }).Single().ManualOnly, "no guess for unknown singer");
             Is(Lyrics.Names("노래 (Live)").Count() == 1, "edition is not alias");
+            string Mood(string title, string artist = "") => LyricMood.Auto(new Track { Title = title, Artist = artist });
+            Is(Mood("Never Gonna Give You Up (Official Video)") == "meme", "meme video");
+            Is(Mood("Nyan Cat") == "pixel" && Mood("Bad Apple!!") == "mono", "meme looks");
+            Is(Mood("All Star", "Other") == "night" && Mood("All Star","Smash Mouth") == "meme", "ambiguous song");
+            Is(Mood("Life Will Change", "Lyn") == "game" && Mood("게임 OST") == "game", "game priority");
+            Is(Mood("Jazz") == "jazz" && Mood("K-pop") == "pop", "genre");
+            Is(LyricMood.Styles.Skip(1).Where(x => x != "off").All(x => LyricMood.Ink(x,true) != 0 && LyricMood.Ink(x,false) != 0), "dark and light palettes");
             var hint = new Track { Title = "Kakera", Artist = "Release", Dur = 147 };
             Is(Lyrics.KakeraHint(hint), "placeholder metadata hint");
             hint.Dur = 210;

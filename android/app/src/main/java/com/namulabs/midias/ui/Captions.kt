@@ -1,6 +1,9 @@
 package com.namulabs.midias.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -111,8 +114,45 @@ internal fun CaptionPanel(d: Dev, p: Play, pos: Double, close: () -> Unit) {
             }
         } catch (e: CancellationException) { throw e } catch (_: Exception) { error = true }
     }
+    val design = remember(title,artist,p.t.album,mood) {
+        val tags = (title+" "+p.t.album).lowercase()
+        val id = normName(title.substringBefore("(").substringBefore("["))
+        val who = normName(artist)
+        when {
+            !mood -> ""
+            id in listOf("nyancat","nyanyanyanyanyanyanya","caramelldansen","runninginthe90s") -> "pixel"
+            id in listOf("badapple","coffindance") || id=="astronomia" && ("vicetone" in who || "tonyigy" in who) -> "mono"
+            id in listOf("nevergonnagiveyouup","rickroll","gangnamstyle","강남스타일","trololo","wearenumberone","bakamitai","ばかみたい") ||
+                id=="allstar" && "smashmouth" in who || id=="sandstorm" && "darude" in who || id=="shootingstars" && "bagraiders" in who -> "meme"
+            Regex("""\b(bgm|game music|game ost|battle|djmax|persona [345]|undertale|minecraft)\b|게임 음악|게임 ost|페르소나|원신""").containsMatchIn(tags) ||
+                id in listOf("lifewillchange","lastsurprise") && "lyn" in who || id=="kakera" && ("clth" in who || missing(artist) && kotlin.math.abs(duration-147.0)<=1) -> "game"
+            Regex("""\b(ost|soundtrack|dmrv|anime|drama)\b|사운드트랙|주제가|드라마""").containsMatchIn(tags) -> "cinema"
+            Regex("""\b(piano|acoustic|ballad|chill)\b|발라드|피아노""").containsMatchIn(tags) -> "soft"
+            Regex("""\b(jazz|blues|swing)\b|재즈""").containsMatchIn(tags) -> "jazz"
+            Regex("""\b(pop|kpop|idol)\b|케이팝""").containsMatchIn(tags) -> "pop"
+            Regex("""\b(edm|rock|dance|remix|metal|rap)\b|리믹스|댄스|힙합""").containsMatchIn(tags) -> "energy"
+            else -> "night"
+        }
+    }
+    val face = when(design) {
+        "pixel","game" -> FontFamily.Monospace
+        "cinema","jazz","soft" -> FontFamily.Serif
+        "" -> MaterialTheme.typography.bodyLarge.fontFamily
+        else -> FontFamily.SansSerif
+    }
+    val ink = when(design) {
+        "meme" -> if(look.dark) Color(0xFFFFE336) else Color(0xFF832E00)
+        "mono" -> if(look.dark) Color.White else Color.Black
+        "pixel","pop" -> if(look.dark) Color(0xFFFF96DE) else Color(0xFF922175)
+        "game" -> if(look.dark) Color(0xFF65E6DC) else Color(0xFF006561)
+        "cinema","jazz" -> if(look.dark) Color(0xFFFFD98C) else Color(0xFF7B4C00)
+        "soft" -> if(look.dark) Color(0xFFC0C9FF) else Color(0xFF454897)
+        "energy" -> if(look.dark) Color(0xFFFF98B4) else Color(0xFFAA1849)
+        "night" -> if(look.dark) Color(0xFF91D6FF) else Color(0xFF19437D)
+        else -> look.accent
+    }
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = look.window, contentColor = look.text) {
+        Surface(Modifier.fillMaxSize(), color = if(mood) lerp(look.window,ink,.10f) else look.window, contentColor = look.text) {
             Column(Modifier.safeDrawingPadding().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
@@ -122,7 +162,7 @@ internal fun CaptionPanel(d: Dev, p: Play, pos: Double, close: () -> Unit) {
                 }
                 if (mode != "lyrics") {
                     Spacer(Modifier.weight(1f))
-                    Text(title, fontSize = 24.sp, lineHeight = 30.sp, textAlign = TextAlign.Center, maxLines = 2)
+                    Text(title, fontFamily=face, color=if(mood) ink else look.text, fontSize = 24.sp, lineHeight = 30.sp, textAlign = TextAlign.Center, maxLines = 2)
                     Text("$artist   ·   " + Ui.time(pos) + " / " + Ui.time(duration), color = look.sub)
                     Spacer(Modifier.height(16.dp))
                     if (mode == "control") {
@@ -143,14 +183,6 @@ internal fun CaptionPanel(d: Dev, p: Play, pos: Double, close: () -> Unit) {
                         lines == null -> t("가사를 찾는 중…","Looking for lyrics…")
                         else -> t("일치하는 가사가 없습니다","No matching lyrics")
                     })
-                    val tags = if (mood) (title+" "+p.t.album).lowercase() else ""
-                    val style = remember(tags,look) { when {
-                        Regex("""\b(ost|soundtrack|dmrv)\b|사운드트랙""").containsMatchIn(tags) -> FontFamily.Serif to if (look.dark) Color(0xFFFFD98C) else Color(0xFF7B4C00)
-                        Regex("""\b(bgm|game music|battle|djmax)\b|게임 음악""").containsMatchIn(tags) -> FontFamily.Monospace to if (look.dark) Color(0xFF65E6DC) else Color(0xFF006561)
-                        Regex("""\b(piano|acoustic|ballad|chill)\b|발라드|피아노""").containsMatchIn(tags) -> FontFamily.Serif to if (look.dark) Color(0xFFC0C9FF) else Color(0xFF454897)
-                        Regex("""\b(edm|rock|dance|remix)\b|리믹스|댄스""").containsMatchIn(tags) -> FontFamily.SansSerif to if (look.dark) Color(0xFFFF98B4) else Color(0xFFAA1849)
-                        else -> null to look.accent
-                    } }
                     val state = rememberLazyListState()
                     val current = data.indexOfLast { it.time >= 0 && it.time <= pos }
                     LaunchedEffect(data,current) {
@@ -159,9 +191,10 @@ internal fun CaptionPanel(d: Dev, p: Play, pos: Double, close: () -> Unit) {
                     }
                     LazyColumn(Modifier.fillMaxWidth().weight(1f),state) {
                         itemsIndexed(data) { i,line ->
-                            Text(line.body, Modifier.fillMaxWidth().padding(vertical=9.dp), textAlign=TextAlign.Center,
-                                color=if (i==current || line.time < 0 && mood) style.second else look.text,
-                                fontFamily=style.first ?: MaterialTheme.typography.bodyLarge.fontFamily,
+                            Text(line.body, Modifier.fillMaxWidth().background(if(mood && i==current) ink.copy(alpha=.13f) else Color.Transparent).padding(vertical=9.dp), textAlign=if(design=="game" || design=="energy") TextAlign.Start else TextAlign.Center,
+                                fontWeight=if(design=="meme" || design=="mono") FontWeight.Black else null,
+                                color=if (i==current || line.time < 0 && mood) ink else look.text,
+                                fontFamily=face,
                                 fontSize=if(i==current) 23.sp else 18.sp, lineHeight=30.sp)
                         }
                     }

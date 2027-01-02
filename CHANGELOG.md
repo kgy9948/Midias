@@ -1,5 +1,14 @@
 # 변경 내역
 
+## 0.13.0
+- 설정에서 ‘곡에 맞춰 가사 꾸미기’를 켜면 곡명, 가수, 앨범에 따라 가사와 컨트롤러 디자인이 바뀝니다. 기본은 꺼짐입니다.
+- Windows에서 가사 메뉴나 자막 창 오른쪽 클릭 → 이 곡의 디자인으로 직접 고를 수 있습니다. 일부 밈 음악은 앱에 포함된 목록으로 인식합니다.
+
+---
+
+- Optional track designs use title, artist and album metadata to style lyrics and controllers. Off by default.
+- Windows supports per-track overrides in the lyrics or caption menu. Selected meme tracks are matched locally.
+
 ## 0.12.1
 - 자막 메뉴를 닫을 때 발생할 수 있는 오류를 수정했습니다. 한글과 영문으로 병기된 곡명과 가수명을 비교하고 가사 메뉴에서 벅스 검색을 열 수 있습니다.
 
