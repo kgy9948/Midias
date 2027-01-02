@@ -239,6 +239,9 @@ namespace Midias.Tests
             Is(Lyrics.ManualRows(new[]{jp}, "LRCLIB").Single().Title=="KICK BACK","manual search keeps title regardless of duration");
             var vocal = Lyrics.QueryTrack(new Track { Title="Hiiragi Magnetite - Tetoris feat. Kasane Teto SV", Artist="柊マグネタイト", Dur=142 });
             Is(vocal.Title=="Tetoris" && Lyrics.SameArtist(vocal.Artist,"柊マグネタイト"), "Vocal synth credit and bilingual name");
+            var plain = Lyric.Parse("first\n\nlast\n   \n\u200b\n" + new string('\n',160),"test");
+            Is(plain.Lines.Count == 3 && plain.Lines.Last().Value == "last","trim trailing blank rows only");
+            Is(Lyric.Parse("[00:01]first\n[00:03]","test").Lines.Count == 2,"keep timed end marker");
             var hint = new Track { Title = "Kakera", Artist = "Release", Dur = 147 };
             Is(Lyrics.KakeraHint(hint), "placeholder metadata hint");
             hint.Dur = 210;

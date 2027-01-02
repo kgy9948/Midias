@@ -1,5 +1,12 @@
 # 변경 내역
 
+## 0.13.3
+- 시각이 없는 가사 끝의 빈 줄을 제외하고 마지막 가사에서 스크롤이 멈추도록 수정했습니다. 창 크기를 바꿔도 새 범위에 맞춥니다.
+
+---
+
+- Stop scrolling at the last nonblank lyric in untimed songs and clamp the offset before painting after a resize.
+
 ## 0.13.2
 - 일반 곡은 현재 줄과 앞뒤 줄의 글자 크기를 통일했습니다. 밈과 페르소나 전용 디자인은 유지합니다.
 - Windows 가사 창과 자막에서 휠로 앞뒤 가사를 읽습니다. 시각이 있는 가사는 7초 뒤 또는 Home 키로 현재 줄로 돌아갑니다. 자막 확대와 축소는 Ctrl과 휠로 합니다.

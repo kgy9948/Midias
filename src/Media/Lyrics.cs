@@ -39,7 +39,12 @@ namespace Midias
             var l = new Lyric { From = from }; double off = 0; var mo = Regex.Match(s, @"\[offset:\s*([+-]?\d+)\]", RegexOptions.IgnoreCase); if (mo.Success) off = double.Parse(mo.Groups[1].Value, CultureInfo.InvariantCulture) / 1000;
             var ml = Regex.Match(s, @"\[length:\s*(\d+):(\d+(?:\.\d+)?)\]", RegexOptions.IgnoreCase); if (ml.Success && double.TryParse(ml.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double sec)) l.Dur = int.Parse(ml.Groups[1].Value) * 60 + sec;
             foreach (var raw in s.Replace("\r", "").Split('\n')) { var ms = Tm.Matches(raw); if (ms.Count == 0) { if (!Regex.IsMatch(raw, @"^\s*\[[a-z]+:", RegexOptions.IgnoreCase)) l.Lines.Add(new KeyValuePair<double, string>(-1, raw.Trim())); continue; } string text = Word.Replace(Tm.Replace(raw, ""), "").Trim(); foreach (Match m in ms) { string f = m.Groups[3].Value; l.Lines.Add(new KeyValuePair<double, string>(Math.Max(0, int.Parse(m.Groups[1].Value) * 60 + int.Parse(m.Groups[2].Value) + (f == "" ? 0 : int.Parse(f) / Math.Pow(10, f.Length)) - off), text)); } }
-            l.Synced = l.Lines.Count(x => x.Key >= 0) >= 2; if (l.Synced) l.Lines = l.Lines.Where(x => x.Key >= 0).OrderBy(x => x.Key).ToList(); else l.Lines = l.Lines.Select(x => new KeyValuePair<double, string>(-1, x.Value)).ToList(); return l.Lines.Any(x => x.Value != "") ? l : null;
+            l.Synced = l.Lines.Count(x => x.Key >= 0) >= 2; if (l.Synced) l.Lines = l.Lines.Where(x => x.Key >= 0).OrderBy(x => x.Key).ToList(); else l.Lines = l.Lines.Select(x => new KeyValuePair<double, string>(-1, x.Value)).ToList(); if (!l.Synced)
+            {
+                int end = l.Lines.FindLastIndex(x => x.Value.Trim(' ', '\t', '\u200b', '\ufeff', '\u3000').Length > 0) + 1;
+                l.Lines.RemoveRange(end, l.Lines.Count - end);
+            }
+            return l.Lines.Any(x => x.Value != "") ? l : null;
         }
         const double Lead = 0.03;               // 그리는 데 걸리는 만큼 미리
         /// <summary>pos 초에 보일 줄. cur 를 주면 위치가 조금(0.3초) 뒤로 고쳐질 때 앞줄로 돌아가 깜박이지 않음</summary>

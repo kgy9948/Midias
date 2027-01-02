@@ -235,12 +235,42 @@ namespace Midias
             if (style.Mood != "") F |= style.Align;
             if (_l == null) { TextRenderer.DrawText(g, I18n.T(_busy ? "가사를 찾는 중…" : Lyrics.Online ? searchFailed ? "가사 검색에 실패했습니다. ⋯에서 다시 시도하세요." : "일치하는 가사가 없습니다. 아래에서 곡을 직접 검색해 주세요." : "가사 파일이 없습니다. 설정 › 가사에서 인터넷 찾기를 켤 수 있습니다."), t.Font, new Rectangle(pad, 0, w, _c.Height), t.SubText, F | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter); return; }
             int edge = style.Mood == "" ? 0 : T.Dpi(style.Mood == "p4" ? 22 : 12);
-            if (edge > 0) g.SetClip(new Rectangle(0, edge, _c.Width, Math.Max(0, _c.Height - 2 * edge)), System.Drawing.Drawing2D.CombineMode.Intersect);
-            int gap = T.Dpi(12); if (!_l.Synced) { int y = T.Dpi(24) - (int)_y;
-                if (_l.From == "original") { TextRenderer.DrawText(g, I18n.T("원곡 참고용 · 자동 넘김 꺼짐"), t.Small, new Rectangle(pad, y, w, T.Fh(24)), t.Accent, F); y += T.Fh(32); } foreach (var l in _l.Lines) { int h = Math.Max(T.Dpi(12), TextRenderer.MeasureText(g, l.Value, t.Font, new Size(w, 0), F).Height); if (y + h > 0 && y < _c.Height) TextRenderer.DrawText(g, l.Value, t.Font, new Rectangle(pad, y, w, h), t.Text, F); y += h + gap / 2; }
-                maxY = Math.Max(0, y + (int)_y + T.Dpi(24) - _c.Height);
-                if (_y > maxY) { _y = maxY; _c.Invalidate(); }
-                return; }
+            if (edge > 0)
+            {
+                F |= TextFormatFlags.PreserveGraphicsClipping;
+                g.SetClip(new Rectangle(0, edge, _c.Width, Math.Max(0, _c.Height - 2 * edge)), System.Drawing.Drawing2D.CombineMode.Intersect);
+            }
+            int gap = T.Dpi(12);
+            if (!_l.Synced)
+            {
+                int margin = T.Dpi(24), spacing = gap / 2;
+                int note = _l.From == "original" ? T.Fh(32) : 0;
+                if (_hs == null || _hsOf != _l || _hsW != w)
+                {
+                    _hsOf = _l; _hsW = w;
+                    _hs = _l.Lines.Select(x => Math.Max(T.Dpi(12),
+                        TextRenderer.MeasureText(g, x.Value, t.Font, new Size(w, 0), F).Height)).ToArray();
+                }
+                // Bound scrolling before drawing, independently of the last wheel position.
+                int content = note + _hs.Sum() + Math.Max(0, _hs.Length - 1) * spacing;
+                maxY = Math.Max(0, content + 2 * margin - _c.Height);
+                _y = Math.Min(maxY, Math.Max(0, _y));
+                int y = margin - (int)_y;
+                if (note > 0)
+                {
+                    TextRenderer.DrawText(g, I18n.T("원곡 참고용 · 자동 넘김 꺼짐"), t.Small,
+                        new Rectangle(pad,y,w,T.Fh(24)), t.Accent,F);
+                    y += note;
+                }
+                for (int i = 0; i < _hs.Length && y < _c.Height; i++)
+                {
+                    int h = _hs[i];
+                    if (y + h > 0) TextRenderer.DrawText(g, _l.Lines[i].Value, t.Font,
+                        new Rectangle(pad,y,w,h), t.Text,F);
+                    y += h + spacing;
+                }
+                return;
+            }
             int High(int i, Font f) => Math.Max(T.Dpi(14), TextRenderer.MeasureText(g, _l.Lines[i].Value == "" ? "♪" : _l.Lines[i].Value, f, new Size(w, 0), F).Height) + gap;
             if (_hs == null || _hsOf != _l || _hsW != w) { _hsOf = _l; _hsW = w; _hs = _l.Lines.Select((x, i) => High(i, t.Font)).ToArray(); } var hs = style.Special ? (int[])_hs.Clone() : _hs; if (style.Special && _at >= 0 && _at < hs.Length) hs[_at] = High(_at, style.Lead(t, _l.Lines[_at].Value));
             followY = hs.Take(Math.Max(0, _at)).Sum();
