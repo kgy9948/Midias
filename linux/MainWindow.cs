@@ -232,7 +232,7 @@ namespace Midias
             Begin(() => "l"); var box = new StackPanel { Spacing = 10, Margin = new Thickness(0, 0, 12, 60) }; var sc = new ScrollViewer { Content = box }; var head = Raw("", true); IBrush ink = T.Accent; string mood = ""; int at = -2; var lines = new List<TextBlock>(); string shown = null; _lt?.Stop(); var tm = _lt = new DispatcherTimer();
             (Dev d, Play p) Now_() { var ds = Hub.Devs().Where(d => d.Online).ToList(); var d = ds.FirstOrDefault(x => x.Id == _lyr.dev && x.S.Plays.Any(p => p.Sid == _lyr.sid)); if (d != null) return (d, d.S.Plays.First(p => p.Sid == _lyr.sid)); d = ds.FirstOrDefault(x => x.S.Main?.Playing == true) ?? ds.FirstOrDefault(x => x.S.Main != null); return (d, d?.S.Main); }
             void Fill(string say) { box.Children.Clear(); lines.Clear(); at = -2; if (_ly == null) { box.Children.Add(L.Text(say, true)); if (!Lyrics.Online) box.Children.Add(new TCard().Full(L.Text("같은 음원은 한국어 가사를 먼저 찾습니다. 내 .ko.lrc와 .lrc 파일을 우선합니다. 인터넷 검색 시 곡명, 가수, 앨범, 재생 길이를 LRCLIB에 보냅니다.", true), Bind("lyrics.online", false, "없으면 인터넷(LRCLIB)에서 찾기", _b => { _lyKey = null; Up(); }))); return; } if (_ly.From == "original") box.Children.Add(L.Text("원곡 참고용 · 자동 넘김 꺼짐", true)); foreach (var x in _ly.Lines) { var t = Raw(x.Value.Length > 0 ? x.Value : "♪"); t.FontSize = 18; t.Foreground = _ly.Synced ? T.SubText : mood == "" ? T.Text : ink;
-                    if (mood != "") t.FontFamily = new FontFamily(mood == "game" || mood == "pixel" ? "monospace" : mood == "soft" || mood == "cinema" || mood == "jazz" ? "serif" : "sans-serif"); if (mood != "") { t.TextAlignment = mood == "game" || mood == "energy" ? TextAlignment.Left : TextAlignment.Center; t.FontSize = mood == "meme" ? 23 : 19; }
+                    if (mood != "") t.FontFamily = new FontFamily(mood == "game" || mood == "pixel" || mood == "p4" ? "monospace" : mood == "soft" || mood == "cinema" || mood == "jazz" ? "serif" : "sans-serif"); if (mood != "") { t.TextAlignment = mood == "game" || mood == "energy" || mood == "p5" ? TextAlignment.Left : TextAlignment.Center; t.FontSize = mood == "meme" ? 23 : 19; }
                     lines.Add(t); box.Children.Add(t); } }
             async void Up()
             {
@@ -291,9 +291,9 @@ namespace Midias
                 var song = current.T;
                 string mood = LyricMood.Of(song);
                 text.Foreground = mood == "" ? T.Accent : new SolidColorBrush(Color.FromUInt32(0xff000000u | (uint)LyricMood.Ink(mood, T.Cur.Dark)));
-                text.FontFamily = mood == "" ? NowApp.Font : new FontFamily(mood == "game" || mood == "pixel" ? "monospace" : mood == "soft" || mood == "cinema" || mood == "jazz" ? "serif" : "sans-serif");
-                text.FontWeight = mood == "meme" || mood == "mono" ? FontWeight.Black : FontWeight.SemiBold;
-                text.TextAlignment = mood == "game" || mood == "energy" ? TextAlignment.Left : TextAlignment.Center;
+                text.FontFamily = mood == "" ? NowApp.Font : new FontFamily(mood == "game" || mood == "pixel" || mood == "p4" ? "monospace" : mood == "soft" || mood == "cinema" || mood == "jazz" ? "serif" : "sans-serif");
+                text.FontWeight = mood == "meme" || mood == "mono" || mood == "p5" ? FontWeight.Black : FontWeight.SemiBold;
+                text.TextAlignment = mood == "game" || mood == "energy" || mood == "p5" ? TextAlignment.Left : TextAlignment.Center;
                 win.Background = mood == "" ? T.Surface : new SolidColorBrush(Color.FromUInt32((T.Cur.Dark ? 0xff000000u : 0xffdededeu) + (((uint)LyricMood.Ink(mood,T.Cur.Dark) & 0xf8f8f8u) >> 3)));
                 if (mode == 1 || mode == 3)
                 {
@@ -334,7 +334,7 @@ namespace Midias
             f.Children.Add(new TCard("자동으로").Full(Bind("auto.call", true, "연결된 폰에 전화가 오면 이 PC 의 음악 멈추기"), Bind("auto.resume", true, "통화가 끝나면 다시 재생"), Bind("auto.single", false, "다른 기기에서 재생을 시작하면 이 PC 는 멈추기"), Bind("auto.headphones", false, "폰에 이어폰을 연결하면 이 PC 에서 듣던 곡을 폰으로 보내기"))); RulesCard(f); KeepCards(f);
             f.Children.Add(new TCard("브라우저").Full(L.Text(Hub.Ext.On ? "확장 프로그램이 연결돼 있습니다. 유튜브 탭의 곡 주소를 바로 압니다." : "확장 프로그램을 넣으면 유튜브 · 유튜브 뮤직 탭의 곡 주소와 대기열을 바로 알아서, 곡을 고르지 않아도 이어집니다."), new TButton("확장 프로그램 준비", BtnKind.Normal, "package", () => _ = ExtSetup())));
             var outs = Shot.On ? new List<OutDev>() : Devices.Outputs(); var ids = new[] { "" }.Concat(outs.Select(o => o.Id)).ToList(); var dv = new TCombo(320, new object[] { I18n.T("시스템 기본 장치") }.Concat(outs.Select(o => (object)K(o.Name))).ToArray()) { SelectedIndex = Math.Max(0, ids.IndexOf(Kit.Get("mc.device"))) }; dv.SelectedIndexChanged += (s, e) => { if (dv.SelectedIndex >= 0) Kit.Set("mc.device", ids[dv.SelectedIndex]); }; var cs = new TCombo(220, "Opus (가벼움)", "PCM (원본 그대로, 유선용)") { SelectedIndex = Kit.Get("mc.codec", "opus") == "pcm" ? 1 : 0 }; cs.SelectedIndexChanged += (s, e) => Kit.Set("mc.codec", cs.SelectedIndex == 1 ? "pcm" : "opus");
-            f.Children.Add(new TCard("MusiConnect").Full(Bind("mc.auto", true, "연결한 기기가 부르면 묻지 않고 바로 함께 재생")).Row("함께 들을 때 소리 낼 장치", dv).Row("보내는 소리", cs)); f.Children.Add(new TCard("가사").Full(Bind("lyrics.mood", false, "곡에 맞춰 가사 꾸미기"), Bind("lyrics.online", false, "없으면 인터넷(LRCLIB)에서 찾기"), L.Text("같은 음원은 한국어 가사를 먼저 찾습니다. 내 .ko.lrc와 .lrc 파일을 우선합니다. 인터넷 검색 시 곡명, 가수, 앨범, 재생 길이를 LRCLIB에 보냅니다.", true)));
+            f.Children.Add(new TCard("MusiConnect").Full(Bind("mc.auto", true, "연결한 기기가 부르면 묻지 않고 바로 함께 재생")).Row("함께 들을 때 소리 낼 장치", dv).Row("보내는 소리", cs)); f.Children.Add(new TCard("가사").Full(Bind("lyrics.mood", false, "곡에 맞춰 가사 꾸미기"), Bind("lyrics.online", false, "없으면 인터넷(LRCLIB)에서 찾기"), Bind("lyrics.multi", false, "다중 검색 · Karalyr와 lyrics.ovh에도 곡명과 가수 전송"), L.Text("같은 음원은 한국어 가사를 먼저 찾습니다. 내 .ko.lrc와 .lrc 파일을 우선합니다. 인터넷 검색 시 곡명, 가수, 앨범, 재생 길이를 LRCLIB에 보냅니다.", true)));
             f.Children.Add(new TCard("리눅스 판에 없는 것").Full(L.Text("작은 플레이어 창, 전역 단축키(데스크톱의 단축키 설정에 'midias toggle' 같은 명령을 넣으세요), 가사에 시각을 직접 넣는 화면, 하루를 그림으로 그린 줄, 방 소리 맞추기 단추(명령줄 'midias connect even' 으로는 됩니다).", true)));
         }
         void RulesCard(StackPanel f)

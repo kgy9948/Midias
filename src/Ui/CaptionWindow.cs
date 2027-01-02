@@ -14,7 +14,7 @@ namespace Midias
         public string Mood => theme == null ? "" : last;
         Theme source;
         string songKey, pref, lastChoice;
-        static readonly string[] Labels = { "AUTO", "MEME / IMPACT", "MEME / PIXEL", "MEME / MONO", "CINEMA", "ARCADE", "ACOUSTIC", "AMPLIFY", "JAZZ", "POP", "MIDNIGHT", "OFF" };
+        static readonly string[] Labels = { "AUTO", "MEME / IMPACT", "MEME / PIXEL", "MEME / MONO", "CINEMA", "ARCADE", "ACOUSTIC", "AMPLIFY", "JAZZ", "POP", "MIDNIGHT", "P3 / LUNAR", "P4 / SIGNAL", "P5 / CUTOUT", "OFF" };
         public static void Menu(ContextMenuStrip m, Track song, Action refresh)
         {
             if (song == null) return;
@@ -46,7 +46,36 @@ namespace Midias
             using (var b = new SolidBrush(a))
             using (var pen = new Pen(Kit.Mix(theme.Window,a,.45f), Math.Max(1,u/3)))
             {
-                if (last == "cinema" || last == "jazz")
+                if (last == "p3")
+                {
+                    int x = r.Width - 12*u, y = 10*u;
+                    for (int i = 1; i <= 6; i++) g.DrawEllipse(pen,x-i*4*u,y-i*4*u,i*8*u,i*8*u);
+                    g.FillEllipse(b,x-6*u,y-6*u,12*u,12*u);
+                    b.Color = theme.Window;
+                    g.FillEllipse(b,x-4*u,y-7*u,11*u,11*u);
+                    b.Color = a;
+                    for (int i=0; i<28; i++) g.FillEllipse(b,u*2+i*2*u,r.Height-u*4+(int)(u*Math.Sin(i*.4)),u,u);
+                }
+                else if (last == "p4")
+                {
+                    Color[] signal = { Color.FromArgb(255,210,0), Color.FromArgb(250,75,50), Color.FromArgb(102,48,169), Color.FromArgb(14,174,192), Color.FromArgb(255,213,0) };
+                    for (int i=0;i<signal.Length;i++)
+                    {
+                        b.Color = signal[i];
+                        g.FillRectangle(b,0,i*u,r.Width,u);
+                        g.FillRectangle(b,r.Width-(i+1)*u,0,u,r.Height);
+                    }
+                    for(int x=u;x<r.Width;x+=3*u) g.FillRectangle(b,x,r.Height-2*u,2*u,u);
+                }
+                else if (last == "p5")
+                {
+                    b.Color = Color.FromArgb(229,9,46);
+                    g.FillPolygon(b,new[] {new Point(0,0),new Point(r.Width*2/3,0),new Point(8*u,5*u),new Point(0,r.Height/2)});
+                    g.FillPolygon(b,new[] {new Point(r.Width,r.Height),new Point(r.Width/3,r.Height),new Point(r.Width-6*u,r.Height-4*u),new Point(r.Width,r.Height/2)});
+                    b.Color = theme.Dark ? Color.White : Color.Black;
+                    for(int i=0;i<4;i++) g.FillPolygon(b,new[] {new Point(r.Width-18*u+i*4*u,0),new Point(r.Width-15*u+i*4*u,0),new Point(r.Width-21*u+i*4*u,4*u)});
+                }
+                else if (last == "cinema" || last == "jazz")
                 {
                     g.DrawRectangle(pen, u*2, u*2, r.Width-u*4, r.Height-u*4);
                     for (int x=4*u; x<r.Width-3*u; x+=u*4)
@@ -86,6 +115,19 @@ namespace Midias
             using (var fill = new SolidBrush(Kit.Mix(theme.Window,a,punch ? .29 : .16)))
             using (var edge = new SolidBrush(a))
             {
+                if (last == "p5")
+                {
+                    fill.Color = theme.Dark ? Color.FromArgb(88,0,19) : Color.FromArgb(255,217,221);
+                    g.FillPolygon(fill,new[] { new Point(r.Left,r.Top+u), new Point(r.Right,r.Top), new Point(r.Right-2*u,r.Bottom-u), new Point(r.Left+u,r.Bottom) });
+                    return;
+                }
+                if (last == "p4")
+                {
+                    fill.Color = theme.Dark ? Color.FromArgb(74,49,4) : Color.FromArgb(255,211,24);
+                    g.FillRectangle(fill,r);
+                    g.FillEllipse(edge,r.Left-u,r.Top+r.Height/2-u,2*u,2*u);
+                    return;
+                }
                 g.FillRectangle(fill,r);
                 if (last == "game" || last == "energy" || last == "pixel")
                 {
@@ -102,7 +144,7 @@ namespace Midias
                 }
             }
         }
-        public TextFormatFlags Align => Mood == "game" || Mood == "energy" || Mood == "jazz" ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter;
+        public TextFormatFlags Align => Mood == "p5" || Mood == "game" || Mood == "energy" || Mood == "jazz" ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter;
         public Font Lead(Theme t, string body) => theme == null ? t.CardTitle : body.Length <= 12 ? t.Huge : t.Header;
         Theme theme;
         public Theme Resolve(Track song)
@@ -121,12 +163,15 @@ namespace Midias
             theme = T.Cur.Clone();
             theme.Accent = Theme.C(LyricMood.Ink(mood, theme.Dark));
             theme.AccentHover = Kit.Mix(theme.Accent, theme.Dark ? Color.White : Color.Black, .18);
-            int bg = mood == "cinema" ? 0x20170E : mood == "meme" ? 0x281439 : mood == "pixel" ? 0x211647 :
+            int bg = mood == "p3" ? 0x031A48 : mood == "p4" ? 0x251834 : mood == "p5" ? 0x0A080C : mood == "cinema" ? 0x20170E : mood == "meme" ? 0x281439 : mood == "pixel" ? 0x211647 :
                 mood == "game" ? 0x05232D : mood == "soft" ? 0x202039 : mood == "jazz" ? 0x331815 :
                 mood == "pop" ? 0x35152E : mood == "energy" ? 0x290B19 : mood == "mono" ? 0x080808 : 0x0C1C38;
             theme.Window = theme.Surface = theme.Dark ? Theme.C(bg) : Kit.Mix(Color.White, theme.Accent, .09);
             theme.FontSize += mood == "meme" || mood == "mono" ? 3 : 1;
-            string[] faces = mood == "meme" ? new[] { "Impact", "Arial Black" } :
+            string[] faces = mood == "p3" ? new[] { "Segoe UI Light", "Malgun Gothic" } :
+                mood == "p4" ? new[] { "Trebuchet MS", "Arial Rounded MT Bold" } :
+                mood == "p5" ? new[] { "Arial Black", "Impact" } :
+                mood == "meme" ? new[] { "Impact", "Arial Black" } :
                 mood == "mono" ? new[] { "Arial Black", "Segoe UI Black" } :
                 mood == "pop" ? new[] { "Trebuchet MS", "Malgun Gothic" } :
                 mood == "night" ? new[] { "Segoe UI Semibold", "Malgun Gothic" } :
@@ -339,6 +384,7 @@ namespace Midias
                 if (style.Mood != "")
                 {
                     bounds.Inflate(-T.Dpi(8), -T.Dpi(3));
+                    if (style.Mood == "p3") bounds.Inflate(-Math.Min(T.Dpi(58),bounds.Width/5),0);
                     if (i == line) style.Band(g, Rectangle.Inflate(bounds, T.Dpi(8), 0), line, body);
                 }
                 TextFormatFlags flags = style.Align | TextFormatFlags.VerticalCenter |

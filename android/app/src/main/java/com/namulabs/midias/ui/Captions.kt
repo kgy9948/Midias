@@ -44,17 +44,26 @@ internal fun parseCaptions(s: String): List<Caption> {
 private fun normName(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
 private fun missing(s: String) = normName(s) in listOf("", "release", "unknown", "unknownartist", "variousartists", "알수없음")
 private val suffix = Regex("""(?i)(?:\s*[\[(（]|\s+[-–—]\s+)[^\[\]()（）]*(?:\b(?:live|remix|remastered|version|acoustic|edit|cover|mv|official video)\b|라이브|리믹스|버전|커버)[^\[\]()（）]*[\])）]?\s*$""")
+private val portalCredits=setOf("glados","ellenmclain","jonathancoulton","portal2","aperturesciencepsychoacousticlaboratories","valve")
 private data class Hit(val artist: String, val diff: Double, val text: String, val timed: Boolean, val korean: Boolean, val original: Boolean)
-private fun lookup(title: String, artist: String, dur: Double, original: Boolean): List<Caption> {
+private fun lookup(title: String, artist: String, dur: Double, original: Boolean, provider: Int = 0): List<Caption> {
     if (title.isBlank() || !Kv.bool("lyrics.online", false)) return emptyList()
     fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
-    val query = "track_name=" + enc(title) + if (missing(artist)) "" else "&artist_name=" + enc(artist)
-    val c = URL("https://lrclib.net/api/search?$query").openConnection() as HttpURLConnection
+    if (provider!=0 && !Kv.bool("lyrics.multi",false)) return emptyList()
+    val portal = normName(title)=="wantyougone" && normName(artist) in portalCredits
+    val query = "track_name=" + enc(title) + if (missing(artist)||portal) "" else "&artist_name=" + enc(artist)
+    if(provider==2 && (missing(artist) || title in listOf(".","..") || artist in listOf(".",".."))) return emptyList()
+    val url=when(provider){
+        1 -> "https://www.karalyr.com/api/search?$query"
+        2 -> "https://api.lyrics.ovh/v1/"+enc(artist).replace("+","%20")+"/"+enc(title).replace("+","%20")
+        else -> "https://lrclib.net/api/search?$query"
+    }
+    val c = URL(url).openConnection() as HttpURLConnection
     val json = try {
         c.connectTimeout = 5000
         c.readTimeout = 8000
         c.instanceFollowRedirects = false
-        c.setRequestProperty("User-Agent", "Midias/0.12.0")
+        c.setRequestProperty("User-Agent", "Midias/0.13.1")
         if (c.responseCode != 200) return emptyList()
         c.inputStream.bufferedReader().use { reader ->
             val b = StringBuilder()
@@ -65,6 +74,11 @@ private fun lookup(title: String, artist: String, dur: Double, original: Boolean
                 require(b.length + n <= 4 * 1024 * 1024)
                 b.append(buf, 0, n)
             }
+            if(provider==2) {
+                val obj=org.json.JSONObject(b.toString())
+                if(obj.isNull("lyrics")) return emptyList()
+                return parseCaptions(obj.optString("lyrics")).map{it.copy(time= -1.0)}
+            }
             JSONArray(b.toString())
         }
     } finally { c.disconnect() }
@@ -73,7 +87,7 @@ private fun lookup(title: String, artist: String, dur: Double, original: Boolean
         val v = json.optJSONObject(i) ?: continue
         val singer = v.optString("artistName")
         if (normName(v.optString("trackName")) != normName(title) || missing(singer)) continue
-        if (!missing(artist) && normName(artist) != normName(singer)) continue
+        if (!missing(artist) && normName(artist) != normName(singer) && !(portal && normName(singer) in portalCredits)) continue
         val diff = abs(v.optDouble("duration", 0.0) - dur)
         if (missing(artist) && (dur <= 0 || diff > 2.5)) continue
         for (field in listOf("syncedLyrics", "plainLyrics")) {
@@ -97,20 +111,47 @@ internal fun CaptionPanel(d: Dev, p: Play, pos: Double, close: () -> Unit) {
     val look = LocalLook.current
     var mode by remember { mutableStateOf("control") }
     var enabled by remember { mutableStateOf(Kv.bool("lyrics.online", false)) }
+    var multi by remember { mutableStateOf(Kv.bool("lyrics.multi", false)) }
     var mood by remember { mutableStateOf(Kv.bool("lyrics.mood", false)) }
     val title = p.t.title
     val artist = p.t.artist.removeSuffix(" - Topic")
     val duration = p.t.dur
-    var lines by remember(title, artist, duration, enabled) { mutableStateOf<List<Caption>?>(null) }
+    var lines by remember(title, artist, duration, enabled, multi) { mutableStateOf<List<Caption>?>(null) }
     var error by remember(title, artist, enabled) { mutableStateOf(false) }
-    LaunchedEffect(title, artist, duration, enabled, mode) {
+    LaunchedEffect(title, artist, duration, enabled, mode, multi) {
         if (!enabled || mode != "lyrics" || lines != null) return@LaunchedEffect
         error = false
         try {
             lines = withContext(Dispatchers.IO) {
-                val exact = lookup(title, artist, duration, false)
-                val base = suffix.replace(title,"").trim()
-                if (exact.isEmpty() && base != title && base.isNotEmpty() && !missing(artist)) lookup(base,artist,duration,true) else exact
+                val split = title.split(Regex("""\s+[-–—]\s+"""),limit=2)
+                val hasCredit = split.size==2 && (Regex("""(?i)ost|가사|lyrics|feat\.|歌詞""").containsMatchIn(title) ||
+                    normName(split[0])==normName(artist) || split[0].contains("米津玄師"))
+                val name = (if(hasCredit) split[1] else title).replace(Regex("""(?i)\s*(?:\[[^]]*(?:ost|가사|lyrics|歌詞)[^]]*]|\s+feat\..*)"""),"").trim()
+                val who = if(hasCredit) split[0].trim() else artist
+                val pair = when {
+                    normName(name)=="kickback" && ("米津玄師" in who || "kenshiyonezu" in normName(who)) -> "KICK BACK" to "Kenshi Yonezu"
+                    normName(name)=="시작" && ("가호" in who || "gaho" in normName(who)) -> "시작" to "Gaho"
+                    else -> name to who
+                }
+                val queries = mutableListOf(pair)
+                if(multi) when(pair){
+                    "시작" to "Gaho" -> queries.add("Start Over" to "Gaho")
+                    "KICK BACK" to "Kenshi Yonezu" -> queries.add("KICK BACK" to "米津玄師")
+                    "Tetoris" to "Hiiragi Magnetite" -> queries.add("テトリス" to "柊マグネタイト")
+                }
+                val lists = queries.flatMap { (song,credit) -> (0..(if(multi) 2 else 0)).map { source ->
+                    async {
+                        try { lookup(song,credit,duration,false,source) }
+                        catch(e:CancellationException){throw e}
+                        catch(_:Exception){null}
+                    }
+                } }.awaitAll()
+                if(lists.all{it==null}) throw java.io.IOException()
+                val exact = lists.filterNotNull().filter{it.isNotEmpty()}.maxByOrNull { l ->
+                    (if(l.any{it.time>=0}) 2 else 0)+(if(l.any{it.body.any{c->c in '가'..'힣'}}) 1 else 0)
+                }.orEmpty()
+                val base = suffix.replace(pair.first,"").trim()
+                if (exact.isEmpty() && base != pair.first && base.isNotEmpty() && !missing(pair.second)) lookup(base,pair.second,duration,true) else exact
             }
         } catch (e: CancellationException) { throw e } catch (_: Exception) { error = true }
     }
@@ -120,6 +161,9 @@ internal fun CaptionPanel(d: Dev, p: Play, pos: Double, close: () -> Unit) {
         val who = normName(artist)
         when {
             !mood -> ""
+            Regex("""(?:persona|페르소나|ペルソナ|\bp)\s*3(?!\d)""").containsMatchIn(tags) || id in listOf("coloryournight","itsgoingdownnow","burnmydread","キミの記憶") -> "p3"
+            Regex("""(?:persona|페르소나|ペルソナ|\bp)\s*4(?!\d)""").containsMatchIn(tags) || id in listOf("reachouttothetruth","pursuingmytrueself","timetomakehistory","heartbeatheartbreak") -> "p4"
+            Regex("""(?:persona|페르소나|ペルソナ|\bp)\s*5(?!\d)""").containsMatchIn(tags) || id in listOf("lifewillchange","lastsurprise","beneaththemask","riversinthedesert","wakeupgetupgetoutthere") -> "p5"
             id in listOf("nyancat","nyanyanyanyanyanyanya","caramelldansen","runninginthe90s") -> "pixel"
             id in listOf("badapple","coffindance") || id=="astronomia" && ("vicetone" in who || "tonyigy" in who) -> "mono"
             id in listOf("nevergonnagiveyouup","rickroll","gangnamstyle","강남스타일","trololo","wearenumberone","bakamitai","ばかみたい") ||
@@ -135,12 +179,15 @@ internal fun CaptionPanel(d: Dev, p: Play, pos: Double, close: () -> Unit) {
         }
     }
     val face = when(design) {
-        "pixel","game" -> FontFamily.Monospace
+        "pixel","game","p4" -> FontFamily.Monospace
         "cinema","jazz","soft" -> FontFamily.Serif
         "" -> MaterialTheme.typography.bodyLarge.fontFamily
         else -> FontFamily.SansSerif
     }
     val ink = when(design) {
+        "p3" -> if(look.dark) Color(0xFF6AEEFF) else Color(0xFF004E89)
+        "p4" -> if(look.dark) Color(0xFFFFE12C) else Color(0xFF583A00)
+        "p5" -> if(look.dark) Color(0xFFFF6477) else Color(0xFFA50023)
         "meme" -> if(look.dark) Color(0xFFFFE336) else Color(0xFF832E00)
         "mono" -> if(look.dark) Color.White else Color.Black
         "pixel","pop" -> if(look.dark) Color(0xFFFF96DE) else Color(0xFF922175)
@@ -176,6 +223,7 @@ internal fun CaptionPanel(d: Dev, p: Play, pos: Double, close: () -> Unit) {
                     Spacer(Modifier.weight(1f))
                 } else {
                     NowToggle(t("인터넷에서 가사 찾기","Look up lyrics"),t("곡명과 가수를 LRCLIB에 보냅니다","Sends title and artist to LRCLIB"),enabled) { enabled = it; Kv.set("lyrics.online", it) }
+                    if(enabled) NowToggle(t("다중 검색","Multi-source search"),t("Karalyr와 lyrics.ovh에도 곡명과 가수를 보냅니다","Also sends title and artist to Karalyr and lyrics.ovh"),multi) { multi=it; Kv.set("lyrics.multi",it) }
                     NowToggle(t("곡에 맞춰 가사 꾸미기","Match lyrics to the track mood"),on=mood) { mood=it; Kv.set("lyrics.mood", it) }
                     val data = lines.orEmpty()
                     if (enabled && data.isEmpty()) Text(when {
@@ -191,8 +239,8 @@ internal fun CaptionPanel(d: Dev, p: Play, pos: Double, close: () -> Unit) {
                     }
                     LazyColumn(Modifier.fillMaxWidth().weight(1f),state) {
                         itemsIndexed(data) { i,line ->
-                            Text(line.body, Modifier.fillMaxWidth().background(if(mood && i==current) ink.copy(alpha=.13f) else Color.Transparent).padding(vertical=9.dp), textAlign=if(design=="game" || design=="energy") TextAlign.Start else TextAlign.Center,
-                                fontWeight=if(design=="meme" || design=="mono") FontWeight.Black else null,
+                            Text(line.body, Modifier.fillMaxWidth().background(if(mood && i==current) ink.copy(alpha=.13f) else Color.Transparent).padding(vertical=9.dp), textAlign=if(design=="game" || design=="energy" || design=="p5") TextAlign.Start else TextAlign.Center,
+                                fontWeight=if(design=="meme" || design=="mono" || design=="p5") FontWeight.Black else null,
                                 color=if (i==current || line.time < 0 && mood) ink else look.text,
                                 fontFamily=face,
                                 fontSize=if(i==current) 23.sp else 18.sp, lineHeight=30.sp)

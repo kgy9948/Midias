@@ -29,6 +29,7 @@ namespace Midias
     public sealed class LyricsForm : ThemedForm
     {
         static LyricsForm _i; public static void Open(Form owner, string dev, string sid) { if (_i != null && !_i.IsDisposed) _i.Close(); _i = new LyricsForm(dev, sid); _i.Show(owner); }
+        readonly TButton findSong = new TButton(I18n.T("곡 수동 검색"), BtnKind.Normal);
         readonly CaptionStyle style = new CaptionStyle();
         Theme lyricTheme;
         readonly string _dev, _sid; string _key; volatile string _want; double _loadDur, _dur; Lyric _l; bool _busy; readonly Timer _t = new Timer { Interval = 100 }; readonly Canvas _c, _bar; float _y; int _at = -2, _seen = -2; readonly List<KeyValuePair<Rectangle, int>> _hit = new List<KeyValuePair<Rectangle, int>>(); string _barKey; int[] _hs; Lyric _hsOf; int _hsW;
@@ -44,6 +45,8 @@ namespace Midias
             _c = new Canvas { BackColor = T.Cur.Window, Draw = Draw, Dock = DockStyle.Fill }; _bar = new Canvas { BackColor = T.Cur.Surface, Draw = DrawBar, Dock = DockStyle.Bottom, Height = Math.Max(T.Dpi(62), T.Fh(22) + T.Fh(18) + T.Dpi(20)) };
             _c.MouseWheel += (s, e) => { if (_l != null && !_l.Synced) { _y = Math.Max(0, _y - e.Delta / 2f); _c.Invalidate(); } };
             _c.MouseClick += (s, e) => { if (_tap != null) { if (e.Button == MouseButtons.Left) Tap(); return; } if (e.Button == MouseButtons.Right) { LineMenu(e.Location); return; } if (_l?.Synced != true) return; int k = _hit.FindIndex(h => e.Y >= h.Key.Top && e.Y < h.Key.Bottom); var p = P(out var d); if (k >= 0 && p != null && p.Can.Contains("seek")) MainForm.Do(d, p.Sid, "seek", Math.Max(0, _l.Lines[_hit[k].Value].Key)); };
+            findSong.Click += (s,e) => Manual();
+            _bar.Controls.Add(findSong);
             _bar.Controls.AddRange(new Control[] { _less, _more, _menu, _tapGo, _tapBack, _tapEnd }); _tapGo.Click += (s, e) => TapStart(); _tapBack.Click += (s, e) => TapBack(); _tapEnd.Click += (s, e) => TapEnd(); _bar.Resize += (s, e) => { Place(); TapBar(); }; Controls.Add(_c); Controls.Add(_bar); Place(); _less.Click += (s, e) => Shift(-LyricSync.Step); _more.Click += (s, e) => Shift(LyricSync.Step); _menu.Click += (s, e) => Menu();
             _t.Tick += (s, e) => { try { Sync(); } catch (Exception ex) { Kit.Log("가사 오류: " + ex.Message); } }; _t.Start(); FormClosed += (s, e) => { _t.Dispose(); style.Dispose(); }; Sync();
         }
@@ -106,10 +109,28 @@ namespace Midias
             var p = P(out var d); if (p == null || _l?.Synced != true) return;
             if (ForOut) { var e = LyricView.Ear(d); LyricSync.SetOut(e.Id, e.S.Out, LyricSync.Out(e.Id, e.Kind, e.S.Out) + ms); } else LyricSync.SetSong(p.T, LyricSync.Song(p.T) + ms); _at = -2; Sync();
         }
+        void Manual()
+        {
+            var p = P(out var d);
+            if (p == null) return;
+            var song = p.T.Copy();
+            using (var dialog = new SongSearch(song))
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK || dialog.Pick == null || IsDisposed || _key != song.Key) return;
+                var current = P(out var device);
+                if (current == null || current.T.Key != song.Key || Math.Abs(current.T.Dur-song.Dur) > Lyrics.Near) return;
+                var selected = Lyrics.SelectManual(song, dialog.Pick);
+                if (selected == null) return;
+                _want = null; _busy = false; _l = selected; _y = 0; _at = -2; _barKey = null;
+                _loadDur = song.Dur; _c.Invalidate(); Sync();
+            }
+        }
         bool searchFailed;
         internal static void AddSearch(ContextMenuStrip menu, Track song)
         {
             if (string.IsNullOrWhiteSpace(song.Title)) return;
+            if (Lyrics.PortalSong(song))
+                menu.Items.Add("Want You Gone · Apple Music ↗", null, (s,e) => Kit.Open("https://music.apple.com/us/song/1891394578"));
             if (Lyrics.KakeraHint(song))
                 menu.Items.Add("Kakera · CLTH (Bugs ↗)", null, (s,e) => Kit.Open("https://music.bugs.co.kr/track/6277590"));
             menu.Items.Add(I18n.T("벅스에서 곡 찾기 (브라우저)"), null, (s,e) =>
@@ -127,7 +148,17 @@ namespace Midias
             m.Items.Add(I(I18n.T("맞춘 값 지우기"), () => { LyricSync.SetSong(p.T, null); LyricSync.SetOut(e.Id, e.S.Out, null); _at = -2; Sync(); }, synced)); m.Items.Add(new ToolStripSeparator());
             m.Items.Add(I(I18n.T("곡에 맞춰 가사 꾸미기"), () => { Kit.Set("lyrics.mood", !LyricMood.Enabled); Sync(); }, true, LyricMood.Enabled));
             CaptionWindow.AddModes(m.Items, d.Id, p.Sid);
-            if (Lyrics.Online && _l == null) m.Items.Add(I(I18n.T("가사 다시 찾기"), () => Load(p), !_busy));
+            if (Lyrics.Online)
+            {
+                m.Items.Add(I(I18n.T("다중 검색 · Karalyr와 lyrics.ovh에도 곡명과 가수 전송"), () =>
+                {
+                    Kit.Set("lyrics.multi", !Lyrics.Multi);
+                    Load(p, true);
+                }, true, Lyrics.Multi));
+                if (_l?.From != "file" && _l?.From != "mine")
+                    m.Items.Add(I(I18n.T("가사 다시 찾기"), () => Load(p, true), !_busy));
+            }
+            m.Items.Add(I(I18n.T("곡 수동 검색"), () => BeginInvoke(new Action(Manual)), _tap == null));
             CaptionStyle.Menu(m, p.T.Copy(), Sync);
             AddSearch(m, p.T.Copy());
             var other = I(I18n.T(Lyrics.Online ? "다른 버전의 가사 고르기" : "다른 버전의 가사 고르기 (설정 › 가사에서 인터넷 찾기를 켜 주세요)"), null, Lyrics.Online && _l?.From != "file" && _l?.From != "mine"); if (other.Enabled) { other.DropDownItems.Add(I(I18n.T("가사를 찾는 중…"), null, false)); bool asked = false; other.DropDownOpening += (s, x) => { if (asked) return; asked = true; Versions(other, p.T.Copy()); }; } m.Items.Add(other);
@@ -137,7 +168,7 @@ namespace Midias
         async void Versions(ToolStripMenuItem m, Track t)
         {
             List<Lyrics.Version> l = null; try { l = await Task.Run(() => Lyrics.Search(t)); } catch (Exception ex) { Kit.Log("가사 찾기 실패: " + ex.GetType().Name); } if (IsDisposed || Disposing || m.IsDisposed || m.Owner == null || m.Owner.IsDisposed || !m.Owner.Visible || t.Key != _key) return; m.DropDownItems.Clear();
-            foreach (var v in (l ?? new List<Lyrics.Version>()).Take(12)) { double off = t.Dur > 0 ? v.Dur - t.Dur : 0; string text = (v.Original ? I18n.T("원곡 참고용") + "  ·  " : "") + I18n.T(v.Script) + "  ·  " + v.Artist + "  ·  " + Ui.Time(v.Dur) + (v.Album == "" ? "" : "  ·  " + v.Album) + "  ·  " + (!v.Synced ? I18n.T("시각 없음") : Math.Abs(off) <= Lyrics.Near ? I18n.T("길이가 같음") : I18n.F("{0}초 다름", Math.Round(Math.Abs(off)))); var i = new ToolStripMenuItem(text.Replace("&", "&&")); i.Click += (s, e) => { var x = Lyrics.Keep(t, v); LyricSync.SetSong(t, null); if (_key == t.Key) { _want = null; _busy = false; _l = x; _at = -2; _barKey = null; _c.Invalidate(); Sync(); } }; m.DropDownItems.Add(i); }
+            foreach (var v in (l ?? new List<Lyrics.Version>()).Take(12)) { double off = t.Dur > 0 ? v.Dur - t.Dur : 0; string text = v.Source + "  ·  " + (v.Original ? I18n.T("원곡 참고용") + "  ·  " : "") + I18n.T(v.Script) + "  ·  " + v.Artist + (v.Dur > 0 ? "  ·  " + Ui.Time(v.Dur) : "") + (v.Album == "" ? "" : "  ·  " + v.Album) + "  ·  " + (!v.Synced ? I18n.T("시각 없음") : Math.Abs(off) <= Lyrics.Near ? I18n.T("길이가 같음") : I18n.F("{0}초 다름", Math.Round(Math.Abs(off)))); var i = new ToolStripMenuItem(text.Replace("&", "&&")); i.Click += (s, e) => { var x = Lyrics.Keep(t, v); LyricSync.SetSong(t, null); if (_key == t.Key) { _want = null; _busy = false; _l = x; _at = -2; _barKey = null; _c.Invalidate(); Sync(); } }; m.DropDownItems.Add(i); }
             if (m.DropDownItems.Count == 0) m.DropDownItems.Add(new ToolStripMenuItem(I18n.T(l == null ? "인터넷에서 찾지 못했습니다. 잠시 뒤 다시 해 주세요." : "다른 버전이 없습니다")) { Enabled = false });
         }
         void DrawBar(Graphics g)
@@ -153,6 +184,8 @@ namespace Midias
         void Sync()
         {
             var p = P(out var d); if (p == null) return; _dur = p.T.Dur;
+            findSong.Visible = _l == null && _tap == null;
+            findSong.Location = new Point(T.Dpi(12), Math.Max(0,(_bar.Height-findSong.Height)/2));
             var look = style.Resolve(p.T);
             if (lyricTheme != look) { lyricTheme = look; _c.BackColor = look.Window; _hs = null; _c.Invalidate(); }
             if (_tap != null && p.T.Key != _tap.Key) TapEnd(); if (_tap != null) return;
@@ -163,12 +196,12 @@ namespace Midias
             double pos = LyricView.Pos(d, p); int a = _l.At(pos, _at); if (a != _at) { _at = a; _c.Invalidate(); if (Trace != null) _c.Update(); }
             _t.Interval = p.Playing && !p.Hold ? (int)Math.Max(10, Math.Min(100, _l.Next(pos) / p.Rate * 1000)) : 100;        // 다음 줄이 시작하는 그때 깨어남
         }
-        void Load(Play p)
+        void Load(Play p, bool refresh = false)
         {
             string k = _want = Guid.NewGuid().ToString(); _busy = true; _loadDur = p.T.Dur; var t = p.T.Copy(); string file = p.Sid == "musiconnect" ? Hub.Jam?.Files?.Heard(Hub.Jam.PlayIndex, out _, out _)?.Path : null; _c.Invalidate();
             Task.Run(async () =>
             {
-                bool failed = false; Lyric l = null; try { l = Lyrics.Local(t, file); if (l == null && Lyrics.Online) { await Task.Delay(700); if (_want != k) return; t.Dur = _dur; l = await Lyrics.Get(t, file, true); } } catch (Exception ex) { failed = true; Kit.Log("가사 읽기 실패: " + ex.GetType().Name); }
+                bool failed = false; Lyric l = null; try { l = Lyrics.Local(t, file); if ((l == null || refresh && l.From == "lrclib") && Lyrics.Online) { await Task.Delay(700); if (_want != k) return; t.Dur = _dur; l = await Lyrics.Get(t, file, true, refresh) ?? l; } } catch (Exception ex) { failed = true; Kit.Log("가사 읽기 실패: " + ex.GetType().Name); }
                 try { BeginInvoke(new Action(() => { if (_want != k) return; searchFailed = failed; _l = l; _loadDur = t.Dur; _busy = false; _at = -2; _c.Invalidate(); Sync(); })); } catch { }
             });
         }
@@ -178,7 +211,7 @@ namespace Midias
             style.Stage(g, _c.ClientRectangle, _at);
             TextFormatFlags F = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix;
             if (style.Mood != "") F |= style.Align;
-            if (_l == null) { TextRenderer.DrawText(g, I18n.T(_busy ? "가사를 찾는 중…" : Lyrics.Online ? searchFailed ? "가사 검색에 실패했습니다. ⋯에서 다시 시도하세요." : "LRCLIB에 일치하는 가사가 없습니다. ⋯에서 다른 버전이나 벅스 검색을 선택하세요." : "가사 파일이 없습니다. 설정 › 가사에서 인터넷 찾기를 켤 수 있습니다."), t.Font, new Rectangle(pad, 0, w, _c.Height), t.SubText, F | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter); return; }
+            if (_l == null) { TextRenderer.DrawText(g, I18n.T(_busy ? "가사를 찾는 중…" : Lyrics.Online ? searchFailed ? "가사 검색에 실패했습니다. ⋯에서 다시 시도하세요." : "일치하는 가사가 없습니다. 아래에서 곡을 직접 검색해 주세요." : "가사 파일이 없습니다. 설정 › 가사에서 인터넷 찾기를 켤 수 있습니다."), t.Font, new Rectangle(pad, 0, w, _c.Height), t.SubText, F | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter); return; }
             int gap = T.Dpi(12); if (!_l.Synced) { int y = T.Dpi(24) - (int)_y;
                 if (_l.From == "original") { TextRenderer.DrawText(g, I18n.T("원곡 참고용 · 자동 넘김 꺼짐"), t.Small, new Rectangle(pad, y, w, T.Fh(24)), t.Accent, F); y += T.Fh(32); } foreach (var l in _l.Lines) { int h = Math.Max(T.Dpi(12), TextRenderer.MeasureText(g, l.Value, t.Font, new Size(w, 0), F).Height); if (y + h > 0 && y < _c.Height) TextRenderer.DrawText(g, l.Value, t.Font, new Rectangle(pad, y, w, h), t.Text, F); y += h + gap / 2; } return; }
             int High(int i, Font f) => Math.Max(T.Dpi(14), TextRenderer.MeasureText(g, _l.Lines[i].Value == "" ? "♪" : _l.Lines[i].Value, f, new Size(w, 0), F).Height) + gap;

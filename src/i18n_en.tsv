@@ -701,3 +701,19 @@ connect clicks on|off | watch [off] [--mic <기기>]	connect clicks on|off | wat
 LRCLIB에 일치하는 가사가 없습니다. ⋯에서 다른 버전이나 벅스 검색을 선택하세요.	No match on LRCLIB. Try another version or search Bugs under ⋯.
 가사 검색에 실패했습니다. 오른쪽 클릭으로 다시 시도하세요.	Lyrics search failed. Right-click to retry.
 이 곡의 디자인	Design for this track
+다중 검색 · Karalyr와 lyrics.ovh에도 곡명과 가수 전송	Multi-source search · Also send title and artist to Karalyr and lyrics.ovh
+일치하는 가사가 없습니다. ⋯에서 다중 검색이나 다른 버전을 선택하세요.	No matching lyrics. Try multi-source search or another version under ⋯.
+곡 수동 검색	Search for lyrics
+일치하는 가사가 없습니다. 아래에서 곡을 직접 검색해 주세요.	No match. Search for the song below.
+곡명	Song title
+가수 (선택)	Artist (optional)
+선택한 가사 적용	Use selected lyrics
+가사 확인	Check lyrics
+검색처	Source
+응답 실패	Failed
+시각 있음	Timed
+검색을 누르면 입력한 곡명과 가수를 선택한 검색처에 보냅니다.	Search sends the entered title and artist to the selected sources.
+길이가 다르면 자동 넘김 없이 표시합니다.	Different durations use untimed lyrics.
+곡명만으로 다시 검색해 보세요.	Try searching by title only.
+가사가 없는 후보입니다.	No lyrics for this result.
+곡 정보만	Metadata only

@@ -68,7 +68,7 @@ namespace Midias
     public static class LyricMood
     {
         public static bool Enabled => Kit.GetBool("lyrics.mood", false);
-        public static readonly string[] Styles = { "auto", "meme", "pixel", "mono", "cinema", "game", "soft", "energy", "jazz", "pop", "night", "off" };
+        public static readonly string[] Styles = { "auto", "meme", "pixel", "mono", "cinema", "game", "soft", "energy", "jazz", "pop", "night", "p3", "p4", "p5", "off" };
         public static string Pref(Track t) => "lyrics.design." + Cr.Hex(Cr.Sha(Cr.U(t.Key)), 12);
         public static string Of(Track t)
         {
@@ -81,6 +81,26 @@ namespace Midias
         {
             string id = Track.Norm(Lyrics.OriginalTitle(t.Title ?? ""));
             string artist = Track.Norm(t.Artist);
+            var series = Regex.Match((t.Album + " " + t.Title).Normalize(NormalizationForm.FormKC),
+                @"(?:persona|페르소나|ペルソナ|(?<![\p{L}\d])p)[\s:_-]*([345])(?!\d)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            if (series.Success) return "p" + series.Groups[1].Value;
+            switch (id)
+            {
+                case "massdestruction": case "itsgoingdownnow": case "coloryournight":
+                case "burnmydread": case "changingseasons": case "キミの記憶": case "memoriesofyou":
+                    if (id == "massdestruction" || id == "changingseasons" || id == "memoriesofyou")
+                        if (!Regex.IsMatch(artist, "lotusjuice|kawamura|kitajoh|meguro|takahashi|atlus")) break;
+                    return "p3";
+                case "reachouttothetruth": case "pursuingmytrueself": case "timetomakehistory":
+                case "heaven": case "shadowworld": case "youraffection": case "heartbeatheartbreak":
+                    if ((id == "heaven" || id == "shadowworld" || id == "youraffection") &&
+                        !Regex.IsMatch(artist, "hirata|平田志穂子|meguro|atlus")) break;
+                    return "p4";
+                case "lifewillchange": case "lastsurprise": case "riversinthedesert":
+                case "beneaththemask": case "takeover": case "wakeupgetupgetoutthere":
+                    if (id == "takeover" && !artist.Contains("lyn")) break;
+                    return "p5";
+            }
             if (id == "nyancat" || id == "nyanyanyanyanyanyanya" || id == "caramelldansen" || id == "runninginthe90s") return "pixel";
             if (id == "badapple" || id == "badapplefeatnomico" || id == "coffindance" ||
                 id == "astronomia" && (artist.Contains("vicetone") || artist.Contains("tonyigy"))) return "mono";
@@ -88,7 +108,7 @@ namespace Midias
                 id == "trololo" || id == "wearenumberone" || id == "bakamitai" || id == "ばかみたい" ||
                 id == "allstar" && artist.Contains("smashmouth") || id == "sandstorm" && artist.Contains("darude") ||
                 id == "shootingstars" && artist.Contains("bagraiders")) return "meme";
-            if (id == "lifewillchange" && artist.Contains("lyn") || id == "lastsurprise" && artist.Contains("lyn") ||
+            if (id == "wantyougone" && Lyrics.PortalCredit(t.Artist) ||
                 id == "kakera" && (Lyrics.KakeraHint(t) || artist.Contains("clth"))) return "game";
             string known = Detect(t.Title + " " + t.Album);
             return known != "" ? known : "night";
@@ -108,6 +128,9 @@ namespace Midias
             return "";
         }
         public static int Ink(string mood, bool dark) =>
+            mood == "p3" ? (dark ? 0x6AEEFF : 0x004E89) :
+            mood == "p4" ? (dark ? 0xFFE12C : 0x412A00) :
+            mood == "p5" ? (dark ? 0xFF6477 : 0xA50023) :
             mood == "meme" ? (dark ? 0xFFE336 : 0x832E00) :
             mood == "pixel" ? (dark ? 0xFF96DE : 0x922175) :
             mood == "mono" ? (dark ? 0xFFFFFF : 0x151515) :
@@ -159,7 +182,7 @@ namespace Midias
 
         public sealed class Version
         {
-            public string Album = "", Artist = "", Text, Script;
+            public string Title = "", Album = "", Artist = "", Text, Script, Source = "LRCLIB";
             public double Dur;
             public bool Synced, Original, ManualOnly;
             public bool Korean => Script == "한국어" || Script == "한국어 포함";
@@ -195,7 +218,7 @@ namespace Midias
             double seconds = MiniJson.Num(item, 0, "duration");
             string timed = MiniJson.Str(item, "syncedLyrics"), plain = MiniJson.Str(item, "plainLyrics");
             Version Make(string value, bool synced) => new Version {
-                Artist = Track.S(item, "artistName", 120), Album = album, Dur = seconds, Text = value, Synced = synced, Script = ScriptOf(value)
+                Title = Track.S(item, "trackName", 400), Artist = Track.S(item, "artistName", 120), Album = album, Dur = seconds, Text = value, Synced = synced, Script = ScriptOf(value)
             };
             if (string.IsNullOrWhiteSpace(timed))
             {
@@ -283,10 +306,67 @@ namespace Midias
                 .Select(x => Identity(Track.S(x, "artistName", 300))).Distinct().ToList();
             foreach (var v in found)
                 v.ManualOnly = !close.Contains(v) || MissingArtist(v.Artist) ||
-                    (MissingArtist(t.Artist) ? artists.Count != 1 : Track.Norm(v.Artist) != Track.Norm(t.Artist));
+                    (MissingArtist(t.Artist) ? artists.Count != 1 : !SameArtist(v.Artist, t.Artist));
             return found;
         }
 
+        // Only split artist credits on script changes, never split mixed-script song titles blindly.
+        internal static IEnumerable<string> Credits(string s)
+        {
+            s = Regex.Replace((s ?? "").Normalize(NormalizationForm.FormKC), @"\s*[-–—]\s*Topic\s*$", "", RegexOptions.IgnoreCase).Trim();
+            if (s.Length == 0) yield break;
+            yield return s;
+            var parts = Regex.Split(s, @"(?<=[\p{IsCJKUnifiedIdeographs}\p{IsHiragana}\p{IsKatakana}\p{IsHangulSyllables}\p{IsCyrillic}])[\s/()・]+(?=[A-Za-z])|(?<=[a-zA-Z])[\s/()・]+(?=[\p{IsCJKUnifiedIdeographs}\p{IsHiragana}\p{IsKatakana}\p{IsHangulSyllables}\p{IsCyrillic}])");
+            if (parts.Length != 2) yield break;
+            foreach (string part in parts)
+            {
+                string name = part.Trim(' ', '(', ')');
+                if (Identity(name).Length >= 2 && !MissingArtist(name)) yield return name;
+            }
+        }
+        internal static bool SameArtist(string a, string b) =>
+            !MissingArtist(a) && !MissingArtist(b) && Credits(a).Select(Identity).Intersect(Credits(b).Select(Identity)).Any();
+        internal static Track QueryTrack(Track input)
+        {
+            var t = input.Copy();
+            t.Artist = Credits(t.Artist).FirstOrDefault() ?? "";
+            string title = (t.Title ?? "").Normalize(NormalizationForm.FormKC).Trim();
+            var parts = Regex.Split(title, @"\s+[-–—|｜]\s+");
+            if (parts.Length == 2 && Regex.IsMatch(parts[1], @"(?i)\s+(feat\.?|ft\.?|featuring)\s+"))
+            {
+                t.Artist = parts[0].Trim();
+                title = Regex.Replace(parts[1], @"(?i)\s+(feat\.?|ft\.?|featuring)\s+.*$", "").Trim();
+                parts = new[] { title };
+            }
+            if ((Identity(title) == "tetoris" || Identity(title) == "テトリス") &&
+                (Identity(t.Artist) == "hiiragimagnetite" || Identity(t.Artist) == "柊マグネタイト"))
+                t.Artist = "Hiiragi Magnetite 柊マグネタイト";
+            bool tagged = Regex.IsMatch(title, @"(?i)[\[【(][^\]】)]*(?:가사|lyrics?|ost|歌詞|字幕|뮤직비디오|official video|中字)");
+            if (parts.Length >= 2 && !SameArtist(parts[0],t.Artist) &&
+                (tagged || Credits(parts[0]).Count() > 1) && !PortalSong(t))
+            {
+                string credit = parts[0].Trim();
+                t.Artist = Regex.IsMatch(credit, @"(?i)명탐정 코난|detective conan|名探偵コナン") ? "" : credit;
+                title = string.Join(" - ",parts.Skip(1));
+            }
+            else if (parts.Length >= 2 && SameArtist(parts[0], t.Artist))
+            {
+                if (Credits(parts[0]).Count() > Credits(t.Artist).Count()) t.Artist = parts[0];
+                title = string.Join(" - ",parts.Skip(1));
+            }
+            else if (parts.Length == 2 && SameArtist(parts[1],t.Artist)) title = parts[0];
+            title = Regex.Replace(title, @"(?i)\s*[\[(【]?\s*(?:official\s+(?:music\s+)?video|official\s+mv|公式mv|뮤직비디오)\s*[\])】]?\s*$", "").Trim();
+            title = Regex.Replace(title, @"(?i)\s*[\[【(][^\]】)]*(?:가사|lyrics?|ost|歌詞|字幕|뮤직비디오|official video|中字)[^\]】)]*[\]】)]", "").Trim();
+            t.Title = title.Trim('「','」','『','』','"','“','”');
+            if (Identity(t.Title) == "kickback" && (SameArtist(t.Artist,"米津玄師") || SameArtist(t.Artist,"Kenshi Yonezu")))
+            {
+                t.Title = "KICK BACK";
+                t.Artist = "Kenshi Yonezu 米津玄師";
+            }
+            if (Identity(t.Title) == "시작" && SameArtist(t.Artist, "가호")) t.Artist = "가호 (Gaho)";
+            return t;
+        }
+        internal static string ArtistQuery(Track t) => Credits(t.Artist).Skip(1).OrderByDescending(x => Regex.IsMatch(x,"[a-zA-Z]")).FirstOrDefault() ?? t.Artist;
         // Match bilingual metadata, but do not treat arbitrary subtitles as aliases.
         internal static IEnumerable<string> Names(string s)
         {
@@ -295,8 +375,8 @@ namespace Midias
             var m = Regex.Match(s, @"^([^()]+)\(([^()]+)\)$");
             if (!m.Success) yield break;
             string a = m.Groups[1].Value.Trim(), b = m.Groups[2].Value.Trim();
-            bool Korean(string x) => x.Any(c => c >= '가' && c <= '힣');
-            if (a.Length == 0 || b.Length == 0 || Korean(a) == Korean(b) || OriginalTitle(s) != s) yield break;
+            bool NonLatin(string x) => Regex.IsMatch(x, @"[\p{IsCJKUnifiedIdeographs}\p{IsHiragana}\p{IsKatakana}\p{IsHangulSyllables}\p{IsCyrillic}\p{IsArabic}\p{IsThai}]");
+            if (a.Length == 0 || b.Length == 0 || NonLatin(a) == NonLatin(b) || OriginalTitle(s) != s) yield break;
             yield return a;
             yield return b;
         }
@@ -311,7 +391,7 @@ namespace Midias
                 string name = Track.S(item, "trackName", 400);
                 if (!Names(OriginalTitle(name)).Select(Identity).Any(x => x.Length > 0 && titles.Contains(x))) continue;
                 var artist = Track.S(item, "artistName", 300);
-                bool same = !MissingArtist(artist) && Names(artist).Select(Identity).Any(x => x.Length > 0 && artists.Contains(x));
+                bool same = !MissingArtist(artist) && (SameArtist(t.Artist, artist) || Names(artist).Select(Identity).Any(x => x.Length > 0 && artists.Contains(x)));
                 foreach (var v in Candidates(item))
                 {
                     v.ManualOnly = !same || t.Dur <= 0 || Math.Abs(t.Dur - v.Dur) > Near ||
@@ -319,6 +399,7 @@ namespace Midias
                     if (t.Dur > 0 && Math.Abs(t.Dur - v.Dur) > Far)
                     {
                         if (!same) continue;
+                        v.Original = true; v.ManualOnly = false;
                         var parsed = Lyric.Parse(v.Text, "original");
                         if (parsed == null) continue;
                         v.Text = string.Join("\n", parsed.Lines.Select(x => x.Value));
@@ -330,13 +411,181 @@ namespace Midias
             return result.OrderBy(v => v.ManualOnly).ThenByDescending(v => v.Korean).ThenBy(v => Math.Abs(t.Dur - v.Dur)).ToList();
         }
 
+        internal static bool PortalCredit(string artist)
+        {
+            switch (Track.Norm(artist))
+            {
+                case "glados": case "ellenmclain": case "jonathancoulton": case "portal2":
+                case "aperturesciencepsychoacousticlaboratories": case "valve": return true;
+                default: return false;
+            }
+        }
+        internal static bool PortalSong(Track t) =>
+            Regex.IsMatch(Identity(t.Title ?? ""), @"^(?:portal2(?:ost|soundtrack)?)?wantyougone(?:portal2|portal2ost|endcredits|lyrics)?$") &&
+            (PortalCredit(t.Artist) || MissingArtist(t.Artist) || Identity(t.Album ?? "").Contains("portal2"));
+        internal static List<Version> PortalOptions(Track t, IEnumerable<object> items)
+        {
+            if (!PortalSong(t)) return new List<Version>();
+            var options = Rank(items.Where(x => Identity(Track.S(x,"trackName",400)) == "wantyougone" &&
+                PortalCredit(Track.S(x,"artistName",300))), t.Dur);
+            foreach (var v in options) v.ManualOnly = t.Dur <= 0 || Math.Abs(t.Dur - v.Dur) > Near;
+            return options;
+        }
+
+        public static bool Multi => Online && Kit.GetBool("lyrics.multi", false);
+        internal static List<Version> Karalyr(Track t, IEnumerable<object> rows)
+        {
+            var items = rows.ToList();
+            var list = PortalSong(t) ? PortalOptions(t, items) : TitleMatches(t, items);
+            list.AddRange(Alternatives(t, items));
+            foreach (var v in list)
+            {
+                v.Source = "Karalyr";
+                v.Text = Regex.Replace(v.Text, @"<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>", "");
+            }
+            return list;
+        }
+        internal static List<Version> Plain(Track t, object json)
+        {
+            string body = MiniJson.Str(json, "lyrics")?.Trim();
+            if (MissingArtist(t.Artist) || string.IsNullOrWhiteSpace(body) || body.Length > 200000 ||
+                body.StartsWith("<") || MiniJson.Str(json, "error") != null) return new List<Version>();
+            return new List<Version> { new Version { Title = t.Title, Artist = t.Artist, Text = body, Script = ScriptOf(body),
+                Source = "lyrics.ovh", Original = true } };
+        }
+        internal static List<Version> ManualRows(IEnumerable<object> rows, string source)
+        {
+            var list = rows.Take(50).SelectMany(Candidates).ToList();
+            foreach (var v in list)
+            {
+                v.Source = source;
+                v.Text = Regex.Replace(v.Text, @"<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>", "");
+            }
+            return list;
+        }
+        public static async Task<List<Version>> Manual(Track query, string provider, System.Threading.CancellationToken cancel)
+        {
+            string title = query.Title.Trim(), artist = query.Artist.Trim();
+            if (title.Length == 0) return new List<Version>();
+            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel))
+            {
+                timeout.CancelAfter(8500);
+                async Task<object> Read(string url)
+                {
+                    using (var res = await Web.H.GetAsync(url, timeout.Token).ConfigureAwait(false))
+                    {
+                        if (res.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+                        res.EnsureSuccessStatusCode();
+                        return MiniJson.Parse(await res.Content.ReadAsStringAsync().ConfigureAwait(false));
+                    }
+                }
+                if (provider == "lyrics.ovh")
+                {
+                    if (artist == "")
+                    {
+                        var meta = await Read("https://api.lyrics.ovh/suggest/" + Uri.EscapeDataString(title));
+                        var rows = MiniJson.Arr(MiniJson.Get(meta,"data")) ?? new List<object>();
+                        return rows.Take(12).Select(o => new Version { Artist = MiniJson.Str(o,"artist","name") ?? "",
+                            Title = MiniJson.Str(o,"title") ?? "", Dur = MiniJson.Num(o,0,"duration"), Source = provider })
+                            .Where(v => v.Artist != "" && v.Title != "").ToList();
+                    }
+                    if (artist == "." || artist == ".." || title == "." || title == "..") return new List<Version>();
+                    return Plain(query, await Read("https://api.lyrics.ovh/v1/" + Uri.EscapeDataString(artist) + "/" + Uri.EscapeDataString(title)));
+                }
+                string root = provider == "Karalyr" ? "https://www.karalyr.com" : "https://lrclib.net";
+                var result = await Read(root + "/api/search?" + Q(query));
+                return ManualRows(MiniJson.Arr(result) ?? new List<object>(), provider);
+            }
+        }
+        public static Lyric SelectManual(Track song, Version v)
+        {
+            var parsed = Lyric.Parse(v.Text, "manual");
+            if (parsed == null) return null;
+            if (parsed.Synced && (song.Dur <= 0 || v.Dur <= 0 || Math.Abs(song.Dur-v.Dur) > Near))
+                v.Text = string.Join("\n",parsed.Lines.Select(x => x.Value));
+            v.Original = false;
+            return Keep(song, v);
+        }
+        static async Task<List<Version>> Extra(Track t, bool timed)
+        {
+            if (!Multi) return new List<Version>();
+            string artist = ArtistQuery(t);
+            string title = PortalSong(t) ? "Want You Gone" : t.Title;
+            if (MissingArtist(artist)) artist = KakeraHint(t) ? "CLTH" : "";
+            if (!timed && (artist == "" || artist == "." || artist == ".." || title == "." || title == "..")) return new List<Version>();
+            string url = timed ? "https://www.karalyr.com/api/search?" + Q(new Track { Title = title, Artist = PortalSong(t) || Credits(t.Artist).Count() > 1 ? "" : artist })
+                : "https://api.lyrics.ovh/v1/" + Uri.EscapeDataString(artist) + "/" + Uri.EscapeDataString(title);
+            using (var timeout = new CancellationTokenSource(5500))
+            using (var res = await Web.H.GetAsync(url, timeout.Token).ConfigureAwait(false))
+            {
+                if (res.StatusCode == System.Net.HttpStatusCode.NotFound || !Multi) return new List<Version>();
+                res.EnsureSuccessStatusCode();
+                var json = MiniJson.Parse(await res.Content.ReadAsStringAsync().ConfigureAwait(false));
+                return timed ? Karalyr(t, MiniJson.Arr(json) ?? new List<object>()) : Plain(t, json);
+            }
+        }
+        internal static async Task<List<Version>> Combine(double dur, params Task<List<Version>>[] requests)
+        {
+            var lists = await Task.WhenAll(requests.Select(async job =>
+            {
+                try { return await job.ConfigureAwait(false); }
+                catch (Exception ex) { Kit.Log("가사 제공처 응답 실패: " + ex.GetType().Name); return null; }
+            })).ConfigureAwait(false);
+            if (lists.All(l => l == null)) throw new HttpRequestException();
+            var all = lists.Where(l => l != null).SelectMany(l => l).ToList();
+            return Ordered(all.Where(v => !v.ManualOnly && !v.Original), dur)
+                .Concat(all.Where(v => v.Original || v.ManualOnly).OrderBy(v => v.ManualOnly).ThenByDescending(v => v.Korean))
+                .GroupBy(v => v.Text.Trim()).Select(g => g.First()).ToList();
+        }
         public static async Task<List<Version>> Search(Track t)
         {
             if (!Online || string.IsNullOrWhiteSpace(t.Title)) return new List<Version>();
+            t = QueryTrack(t);
+            if (!Multi) return await Primary(t).ConfigureAwait(false);
+            var jobs = new List<Task<List<Version>>> { Primary(t), Extra(t,true), Extra(t,false), Direct(t) };
+            if (Identity(t.Title) == "시작" && SameArtist(t.Artist,"Gaho"))
+            {
+                var alt = t.Copy(); alt.Title = "Start Over"; alt.Artist = "Gaho";
+                jobs.Add(Primary(alt)); jobs.Add(Extra(alt,false));
+            }
+            if (SameArtist(t.Artist,"柊マグネタイト") && (Identity(t.Title) == "tetoris" || Identity(t.Title) == "テトリス"))
+            {
+                var alternate = t.Copy();
+                bool latin = Identity(t.Title) == "tetoris";
+                alternate.Title = latin ? "テトリス" : "Tetoris";
+                alternate.Artist = latin ? "柊マグネタイト" : "Hiiragi Magnetite";
+                jobs.Add(Primary(alternate)); jobs.Add(Extra(alternate,true));
+            }
+            var list = await Combine(t.Dur, jobs.ToArray()).ConfigureAwait(false);
+            return Multi ? list : list.Where(v => v.Source == "LRCLIB" && Online).ToList();
+        }
+        static async Task<List<Version>> Direct(Track t)
+        {
+            if (t.Dur <= 0 || MissingArtist(t.Artist)) return new List<Version>();
+            var q = t.Copy(); q.Artist = ArtistQuery(t);
+            string url = "https://lrclib.net/api/get?" + Q(q) + "&duration=" + (int)Math.Round(t.Dur)
+                + (string.IsNullOrWhiteSpace(t.Album) ? "" : "&album_name=" + Uri.EscapeDataString(t.Album));
+            using (var timeout = new CancellationTokenSource(5500))
+            using (var r = await Web.H.GetAsync(url,timeout.Token).ConfigureAwait(false))
+            {
+                if (r.StatusCode == System.Net.HttpStatusCode.NotFound) return new List<Version>();
+                r.EnsureSuccessStatusCode();
+                return TitleMatches(t,new[]{MiniJson.Parse(await r.Content.ReadAsStringAsync().ConfigureAwait(false))});
+            }
+        }
+        static async Task<List<Version>> Primary(Track t)
+        {
+            if (!Online || string.IsNullOrWhiteSpace(t.Title)) return new List<Version>();
             var original = OriginalTitle(t.Title);
-            var artist = Regex.Replace(t.Artist, @"\s+-\s+Topic$", "", RegexOptions.IgnoreCase);
+            var artist = ArtistQuery(t);
             bool unknown = MissingArtist(artist);
-            var items = await Lookup(new Track { Title = t.Title, Artist = unknown ? "" : artist }).ConfigureAwait(false);
+            bool portal = PortalSong(t);
+            var items = await Lookup(new Track { Title = portal ? "Want You Gone" : t.Title, Artist = unknown || portal ? "" : artist }).ConfigureAwait(false);
+            if (portal)
+            {
+                var matches = PortalOptions(t, items);
+                if (matches.Count > 0) return matches;
+            }
             if (Online && KakeraHint(t))
             {
                 try { items.AddRange(await Lookup(new Track { Title = "Kakera", Artist = "CLTH" }).ConfigureAwait(false)); }
@@ -344,7 +593,7 @@ namespace Midias
             }
             var choices = unknown ? TitleMatches(t, items) :
                 Rank(items.Where(x => Identity(Track.S(x, "trackName", 400)) == Identity(t.Title) &&
-                    Track.Norm(Track.S(x, "artistName", 300)) == Track.Norm(artist)), t.Dur);
+                    SameArtist(Track.S(x, "artistName", 300), t.Artist)), t.Dur);
             if (!unknown && Online && original != t.Title)
             {
                 try { items.AddRange(await Lookup(new Track { Title = original, Artist = artist }).ConfigureAwait(false)); }
@@ -378,15 +627,17 @@ namespace Midias
             if (v.Original) return Lyric.Parse(v.Text, "original");
             string text = v.Dur > 0 && v.Text.IndexOf("[length:", StringComparison.OrdinalIgnoreCase) < 0 ? "[length:" + ((int)v.Dur / 60).ToString("00") + ":" + (v.Dur % 60).ToString("00.00", CultureInfo.InvariantCulture) + "]\n" + v.Text : v.Text; try { File.WriteAllText(CacheOf(t), text, new UTF8Encoding(false)); } catch { } return Lyric.Parse(text, "lrclib");
         }
-        public static async Task<Lyric> Get(Track t, string file = null, bool reportFailure = false)
+        public static async Task<Lyric> Get(Track t, string file = null, bool reportFailure = false, bool refresh = false)
         {
-            var l = Local(t, file); if (l != null || !Online || string.IsNullOrWhiteSpace(t.Title)) return l;
+            var l = Local(t, file); if (l != null && (!refresh || l.From != "lrclib") || !Online || string.IsNullOrWhiteSpace(t.Title)) return l;
+            var query = QueryTrack(t);
+            query.Artist = ArtistQuery(query);
             Version exact = null;
-            if (t.Dur > 0 && !MissingArtist(t.Artist))
+            if (!Multi && t.Dur > 0 && !MissingArtist(t.Artist))
             {
                 try
                 {
-                    using (var r = await Web.H.GetAsync("https://lrclib.net/api/get?" + Q(t) + (t.Album != "" ? "&album_name=" + Uri.EscapeDataString(t.Album) : "") + "&duration=" + (int)Math.Round(t.Dur)).ConfigureAwait(false))
+                    using (var r = await Web.H.GetAsync("https://lrclib.net/api/get?" + Q(query) + (t.Album != "" ? "&album_name=" + Uri.EscapeDataString(t.Album) : "") + "&duration=" + (int)Math.Round(t.Dur)).ConfigureAwait(false))
                     {
                         if (r.IsSuccessStatusCode)
                             exact = Rank(new[] { MiniJson.Parse(await r.Content.ReadAsStringAsync().ConfigureAwait(false)) }, t.Dur).FirstOrDefault();
@@ -404,7 +655,7 @@ namespace Midias
                 }
                 catch (Exception ex) { Kit.Log("가사 찾기 실패: " + ex.GetType().Name); if (reportFailure && exact == null) throw; }
             }
-            return exact == null ? null : Keep(t, exact);
+            return exact == null || !Online ? null : Keep(t, exact);
         }
     }
 }

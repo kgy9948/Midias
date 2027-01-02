@@ -1,5 +1,20 @@
 # 변경 내역
 
+## 0.13.1
+- Windows 가사 창에서 곡 수동 검색을 눌러 제목과 가수를 고치고 검색처별 후보를 직접 선택할 수 있습니다.
+- 일본어·한국어·중국어와 로마자가 섞인 영상 제목에서 가수와 곡명을 구분합니다. 길이가 크게 다른 같은 곡은 시각 없이 표시합니다.
+- 다중 검색을 켜면 LRCLIB와 Karalyr, lyrics.ovh를 함께 확인합니다. 인터넷 검색이 켜져 있어야 합니다.
+- 페르소나 3·4·5의 가사 디자인을 구분합니다. Windows에서는 가사 메뉴에서 직접 선택할 수도 있습니다.
+- 포탈 2 엔딩곡은 제목과 재생 길이를 비교해 다른 아티스트 표기로도 찾습니다.
+
+---
+
+- Search by title and optional artist in the Windows lyrics window and select a result by source.
+- Separate mixed-script artist credits from video titles and avoid mismatched timestamps for longer videos.
+- Optional multi-source search compares LRCLIB, Karalyr and lyrics.ovh with online lookup enabled.
+- Separate lyric designs for Persona 3, 4 and 5 with manual selection on Windows.
+- Match alternate credits for the Portal 2 ending theme using title and duration.
+
 ## 0.13.0
 - 설정에서 ‘곡에 맞춰 가사 꾸미기’를 켜면 곡명, 가수, 앨범에 따라 가사와 컨트롤러 디자인이 바뀝니다. 기본은 꺼짐입니다.
 - Windows에서 가사 메뉴나 자막 창 오른쪽 클릭 → 이 곡의 디자인으로 직접 고를 수 있습니다. 일부 밈 음악은 앱에 포함된 목록으로 인식합니다.
