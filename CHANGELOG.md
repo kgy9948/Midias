@@ -1,5 +1,14 @@
 # 변경 내역
 
+## 0.13.2
+- 일반 곡은 현재 줄과 앞뒤 줄의 글자 크기를 통일했습니다. 밈과 페르소나 전용 디자인은 유지합니다.
+- Windows 가사 창과 자막에서 휠로 앞뒤 가사를 읽습니다. 시각이 있는 가사는 7초 뒤 또는 Home 키로 현재 줄로 돌아갑니다. 자막 확대와 축소는 Ctrl과 휠로 합니다.
+
+---
+
+- Keep regular lyric lines at one size. Meme and Persona designs retain their emphasis.
+- Scroll Windows lyrics and captions with the wheel. Timed lyrics resume following after seven seconds or Home. Ctrl+wheel zooms captions.
+
 ## 0.13.1
 - Windows 가사 창에서 곡 수동 검색을 눌러 제목과 가수를 고치고 검색처별 후보를 직접 선택할 수 있습니다.
 - 일본어·한국어·중국어와 로마자가 섞인 영상 제목에서 가수와 곡명을 구분합니다. 길이가 크게 다른 같은 곡은 시각 없이 표시합니다.

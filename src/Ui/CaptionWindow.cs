@@ -145,7 +145,9 @@ namespace Midias
             }
         }
         public TextFormatFlags Align => Mood == "p5" || Mood == "game" || Mood == "energy" || Mood == "jazz" ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter;
-        public Font Lead(Theme t, string body) => theme == null ? t.CardTitle : body.Length <= 12 ? t.Huge : t.Header;
+        public bool Special => Mood == "meme" || Mood == "pixel" || Mood == "mono" ||
+            Mood == "p3" || Mood == "p4" || Mood == "p5";
+        public Font Lead(Theme t, string body) => !Special ? t.Font : body.Length <= 12 ? t.Huge : t.Header;
         Theme theme;
         public Theme Resolve(Track song)
         {
@@ -167,7 +169,7 @@ namespace Midias
                 mood == "game" ? 0x05232D : mood == "soft" ? 0x202039 : mood == "jazz" ? 0x331815 :
                 mood == "pop" ? 0x35152E : mood == "energy" ? 0x290B19 : mood == "mono" ? 0x080808 : 0x0C1C38;
             theme.Window = theme.Surface = theme.Dark ? Theme.C(bg) : Kit.Mix(Color.White, theme.Accent, .09);
-            theme.FontSize += mood == "meme" || mood == "mono" ? 3 : 1;
+            if (Special) theme.FontSize += mood == "meme" || mood == "mono" ? 3 : 1;
             string[] faces = mood == "p3" ? new[] { "Segoe UI Light", "Malgun Gothic" } :
                 mood == "p4" ? new[] { "Trebuchet MS", "Arial Rounded MT Bold" } :
                 mood == "p5" ? new[] { "Arial Black", "Impact" } :
@@ -227,6 +229,8 @@ namespace Midias
         Lyric lyrics;
         string key;
         int line = -1, request, zoom, rows;
+        int browse = -1, wheelDelta;
+        DateTime resumeAt;
         bool searchFailed, loading, dragging, locked;
         Point start;
         string Pref => "caption." + mode + ".";
@@ -267,12 +271,28 @@ namespace Midias
             MouseUp += (s,e) => { if (!dragging) return; dragging = false; Capture = false; Kit.Set(Pref + "x", Left); Kit.Set(Pref + "y", Top); };
             MouseCaptureChanged += (s,e) => { if (!Capture) dragging = false; };
             MouseWheel += (s,e) => {
-                if (lyrics != null && !lyrics.Synced && !ModifierKeys.HasFlag(Keys.Control))
-                    line = Math.Max(0, Math.Min(lyrics.Lines.Count - 1, line - Math.Sign(e.Delta)));
-                else if (mode == 0 || mode == 2) { zoom = Math.Max(0, Math.Min(2, zoom + Math.Sign(e.Delta))); Kit.Set(Pref + "zoom", zoom); }
+                if (mode != 0 && mode != 2) return;
+                if (ModifierKeys.HasFlag(Keys.Control))
+                {
+                    zoom = Math.Max(0, Math.Min(2, zoom + Math.Sign(e.Delta)));
+                    Kit.Set(Pref + "zoom", zoom);
+                }
+                else if (lyrics != null && lyrics.Lines.Count > 0)
+                {
+                    wheelDelta += e.Delta;
+                    int steps = wheelDelta / 120;
+                    wheelDelta %= 120;
+                    if (steps == 0) return;
+                    int target = Math.Max(0, Math.Min(lyrics.Lines.Count-1, (browse >= 0 ? browse : line) - steps));
+                    if (lyrics.Synced) { browse = target; resumeAt = DateTime.UtcNow.AddSeconds(7); }
+                    else line = target;
+                }
                 Invalidate();
             };
-            KeyDown += (s,e) => { if (e.KeyCode == Keys.Escape) Close(); };
+            KeyDown += (s,e) => {
+                if (e.KeyCode == Keys.Escape) Close();
+                else if (e.KeyCode == Keys.Home) { browse = -1; wheelDelta = 0; if (lyrics?.Synced == false) line = 0; Invalidate(); }
+            };
             clock.Tick += (s,e) => RefreshState();
             FormClosed += (s,e) => { ++request; clock.Dispose(); style.Dispose(); if (active == this) active = null; };
             Shown += (s,e) => { clock.Start(); RefreshState(); };
@@ -336,7 +356,7 @@ namespace Midias
             string identity = track == null ? "" : dev.Id + "|" + track.Sid + "|" + track.T.Title + "|" + track.T.Artist + "|" + track.T.Album + "|" + Math.Round(track.T.Dur);
             if (key != identity)
             {
-                key = identity; line = -1; lyrics = null; int n = ++request;
+                key = identity; browse = -1; wheelDelta = 0; line = -1; lyrics = null; int n = ++request;
                 loading = track != null; Invalidate();
                 if (track == null) return;
                 Track song = track.T.Copy();
@@ -350,6 +370,7 @@ namespace Midias
             }
             if (lyrics?.Synced == true && track != null)
             {
+                if (browse >= 0 && DateTime.UtcNow >= resumeAt) { browse = -1; Invalidate(); }
                 int i = Math.Max(0, lyrics.At(LyricView.Pos(dev, track)));
                 if (i != line) { line = i; Invalidate(); }
             }
@@ -376,9 +397,9 @@ namespace Midias
             int h = (Height - T.Dpi(10)) / rows;
             for (int j = 0; j < rows; j++)
             {
-                int i = line + j - (rows == 5 ? 2 : 0);
+                int i = (browse >= 0 ? browse : line) + j - (rows == 5 ? 2 : 0);
                 if (i < 0 || i >= lyrics.Lines.Count) continue;
-                Font font = i != line ? t.Font : zoom == 0 ? t.Bold : zoom == 1 ? t.Header : t.Huge;
+                Font font = style.Special && i != line ? t.Font : zoom == 0 ? t.Font : zoom == 1 ? t.Header : t.Huge;
                 var body = lyrics.Lines[i].Value;
                 var bounds = new Rectangle(T.Dpi(16), T.Dpi(5) + j * h, Width - T.Dpi(32), h);
                 if (style.Mood != "")
@@ -389,8 +410,8 @@ namespace Midias
                 }
                 TextFormatFlags flags = style.Align | TextFormatFlags.VerticalCenter |
                     TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis;
-                if (i == line && zoom == 1 && style.Mood != "" && body.Length <= 12) font = t.Huge;
-                if (TextRenderer.MeasureText(g, body, font, new Size(bounds.Width, int.MaxValue), flags).Height > h)
+                if (i == line && zoom == 1 && style.Special && body.Length <= 12) font = t.Huge;
+                if (style.Special && TextRenderer.MeasureText(g, body, font, new Size(bounds.Width, int.MaxValue), flags).Height > h)
                     font = t.Font;
                 TextRenderer.DrawText(g, body, font, bounds, i == line ? t.Accent : t.SubText, flags);
             }

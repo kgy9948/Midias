@@ -243,7 +243,7 @@ internal fun CaptionPanel(d: Dev, p: Play, pos: Double, close: () -> Unit) {
                                 fontWeight=if(design=="meme" || design=="mono" || design=="p5") FontWeight.Black else null,
                                 color=if (i==current || line.time < 0 && mood) ink else look.text,
                                 fontFamily=face,
-                                fontSize=if(i==current) 23.sp else 18.sp, lineHeight=30.sp)
+                                fontSize=if(i==current && design in listOf("meme","mono","pixel","p3","p4","p5")) 23.sp else 18.sp, lineHeight=30.sp)
                         }
                     }
                 }

@@ -30,6 +30,26 @@ namespace Midias
     {
         static LyricsForm _i; public static void Open(Form owner, string dev, string sid) { if (_i != null && !_i.IsDisposed) _i.Close(); _i = new LyricsForm(dev, sid); _i.Show(owner); }
         readonly TButton findSong = new TButton(I18n.T("곡 수동 검색"), BtnKind.Normal);
+        float? browseY;
+        float followY, maxY;
+        DateTime resumeAt;
+        void Follow()
+        {
+            browseY = null; _y = 0; _c.Invalidate();
+        }
+        void ScrollLyrics(object sender, MouseEventArgs e)
+        {
+            if (_l == null || _tap != null || e.Delta == 0) return;
+            if (e is HandledMouseEventArgs handled) { if (handled.Handled) return; handled.Handled = true; }
+            float delta = e.Delta * T.Dpi(60) / 120f;
+            if (_l.Synced)
+            {
+                browseY = Math.Max(0, Math.Min(maxY, (browseY ?? followY) - delta));
+                resumeAt = DateTime.UtcNow.AddSeconds(7);
+            }
+            else _y = Math.Max(0, Math.Min(maxY, _y - delta));
+            _c.Invalidate();
+        }
         readonly CaptionStyle style = new CaptionStyle();
         Theme lyricTheme;
         readonly string _dev, _sid; string _key; volatile string _want; double _loadDur, _dur; Lyric _l; bool _busy; readonly Timer _t = new Timer { Interval = 100 }; readonly Canvas _c, _bar; float _y; int _at = -2, _seen = -2; readonly List<KeyValuePair<Rectangle, int>> _hit = new List<KeyValuePair<Rectangle, int>>(); string _barKey; int[] _hs; Lyric _hsOf; int _hsW;
@@ -43,7 +63,7 @@ namespace Midias
             T.DpiScale = T.FormScale(this); _dev = dev; _sid = sid; Text = I18n.T("가사"); try { Icon = Icon.ExtractAssociatedIcon(Kit.ExePath); } catch { }
             ClientSize = new Size(T.Dpi(460), T.Dpi(640)); MinimumSize = new Size(T.Dpi(340), T.Dpi(360)); StartPosition = FormStartPosition.CenterParent; ShowInTaskbar = false; KeyPreview = true;
             _c = new Canvas { BackColor = T.Cur.Window, Draw = Draw, Dock = DockStyle.Fill }; _bar = new Canvas { BackColor = T.Cur.Surface, Draw = DrawBar, Dock = DockStyle.Bottom, Height = Math.Max(T.Dpi(62), T.Fh(22) + T.Fh(18) + T.Dpi(20)) };
-            _c.MouseWheel += (s, e) => { if (_l != null && !_l.Synced) { _y = Math.Max(0, _y - e.Delta / 2f); _c.Invalidate(); } };
+            _c.MouseWheel += ScrollLyrics; MouseWheel += ScrollLyrics;
             _c.MouseClick += (s, e) => { if (_tap != null) { if (e.Button == MouseButtons.Left) Tap(); return; } if (e.Button == MouseButtons.Right) { LineMenu(e.Location); return; } if (_l?.Synced != true) return; int k = _hit.FindIndex(h => e.Y >= h.Key.Top && e.Y < h.Key.Bottom); var p = P(out var d); if (k >= 0 && p != null && p.Can.Contains("seek")) MainForm.Do(d, p.Sid, "seek", Math.Max(0, _l.Lines[_hit[k].Value].Key)); };
             findSong.Click += (s,e) => Manual();
             _bar.Controls.Add(findSong);
@@ -54,6 +74,7 @@ namespace Midias
         protected override bool ProcessCmdKey(ref Message m, Keys k)
         {
             if (_tap != null) { if (k == Keys.Space || k == Keys.Enter) { Tap(); return true; } if (k == Keys.Back) { TapBack(); return true; } if (k == Keys.Escape) { TapEnd(); return true; } }
+            if (k == Keys.Home && _tap == null) { Follow(); return true; }
             if (k == Keys.Escape) { Close(); return true; } bool can = _l?.Synced == true;
             if (can && (k == Keys.Left || k == Keys.OemMinus || k == Keys.Subtract)) { Shift(-LyricSync.Step); return true; } if (can && (k == Keys.Right || k == Keys.Oemplus || k == Keys.Add)) { Shift(LyricSync.Step); return true; } return base.ProcessCmdKey(ref m, k);
         }
@@ -121,7 +142,7 @@ namespace Midias
                 if (current == null || current.T.Key != song.Key || Math.Abs(current.T.Dur-song.Dur) > Lyrics.Near) return;
                 var selected = Lyrics.SelectManual(song, dialog.Pick);
                 if (selected == null) return;
-                _want = null; _busy = false; _l = selected; _y = 0; _at = -2; _barKey = null;
+                _want = null; _busy = false; _l = selected; Follow(); _at = -2; _barKey = null;
                 _loadDur = song.Dur; _c.Invalidate(); Sync();
             }
         }
@@ -168,7 +189,7 @@ namespace Midias
         async void Versions(ToolStripMenuItem m, Track t)
         {
             List<Lyrics.Version> l = null; try { l = await Task.Run(() => Lyrics.Search(t)); } catch (Exception ex) { Kit.Log("가사 찾기 실패: " + ex.GetType().Name); } if (IsDisposed || Disposing || m.IsDisposed || m.Owner == null || m.Owner.IsDisposed || !m.Owner.Visible || t.Key != _key) return; m.DropDownItems.Clear();
-            foreach (var v in (l ?? new List<Lyrics.Version>()).Take(12)) { double off = t.Dur > 0 ? v.Dur - t.Dur : 0; string text = v.Source + "  ·  " + (v.Original ? I18n.T("원곡 참고용") + "  ·  " : "") + I18n.T(v.Script) + "  ·  " + v.Artist + (v.Dur > 0 ? "  ·  " + Ui.Time(v.Dur) : "") + (v.Album == "" ? "" : "  ·  " + v.Album) + "  ·  " + (!v.Synced ? I18n.T("시각 없음") : Math.Abs(off) <= Lyrics.Near ? I18n.T("길이가 같음") : I18n.F("{0}초 다름", Math.Round(Math.Abs(off)))); var i = new ToolStripMenuItem(text.Replace("&", "&&")); i.Click += (s, e) => { var x = Lyrics.Keep(t, v); LyricSync.SetSong(t, null); if (_key == t.Key) { _want = null; _busy = false; _l = x; _at = -2; _barKey = null; _c.Invalidate(); Sync(); } }; m.DropDownItems.Add(i); }
+            foreach (var v in (l ?? new List<Lyrics.Version>()).Take(12)) { double off = t.Dur > 0 ? v.Dur - t.Dur : 0; string text = v.Source + "  ·  " + (v.Original ? I18n.T("원곡 참고용") + "  ·  " : "") + I18n.T(v.Script) + "  ·  " + v.Artist + (v.Dur > 0 ? "  ·  " + Ui.Time(v.Dur) : "") + (v.Album == "" ? "" : "  ·  " + v.Album) + "  ·  " + (!v.Synced ? I18n.T("시각 없음") : Math.Abs(off) <= Lyrics.Near ? I18n.T("길이가 같음") : I18n.F("{0}초 다름", Math.Round(Math.Abs(off)))); var i = new ToolStripMenuItem(text.Replace("&", "&&")); i.Click += (s, e) => { var x = Lyrics.Keep(t, v); LyricSync.SetSong(t, null); if (_key == t.Key) { _want = null; _busy = false; _l = x; Follow(); _at = -2; _barKey = null; _c.Invalidate(); Sync(); } }; m.DropDownItems.Add(i); }
             if (m.DropDownItems.Count == 0) m.DropDownItems.Add(new ToolStripMenuItem(I18n.T(l == null ? "인터넷에서 찾지 못했습니다. 잠시 뒤 다시 해 주세요." : "다른 버전이 없습니다")) { Enabled = false });
         }
         void DrawBar(Graphics g)
@@ -184,12 +205,13 @@ namespace Midias
         void Sync()
         {
             var p = P(out var d); if (p == null) return; _dur = p.T.Dur;
+            if (browseY.HasValue && DateTime.UtcNow >= resumeAt) Follow();
             findSong.Visible = _l == null && _tap == null;
             findSong.Location = new Point(T.Dpi(12), Math.Max(0,(_bar.Height-findSong.Height)/2));
             var look = style.Resolve(p.T);
             if (lyricTheme != look) { lyricTheme = look; _c.BackColor = look.Window; _hs = null; _c.Invalidate(); }
             if (_tap != null && p.T.Key != _tap.Key) TapEnd(); if (_tap != null) return;
-            if (p.T.Key != _key) { _key = p.T.Key; _l = null; _y = 0; _at = -2; Load(p); }
+            if (p.T.Key != _key) { _key = p.T.Key; _l = null; Follow(); _at = -2; Load(p); }
             else if (!_busy && Math.Abs(p.T.Dur - _loadDur) > Lyrics.Near && _l?.From != "file") Load(p);           // 곡 길이를 늦게 알려 주는 앱: 그 길이에 맞는 가사로
             string b = _l?.Synced + "|" + LyricSync.Song(p.T) + "|" + LyricView.OutMs(d) + "|" + ForOut + "|" + LyricView.Ear(d).S.Out?.Name + "|" + _l?.Off(p.T.Dur); if (b != _barKey) { bool on = _l?.Synced == true; if (_less.Enabled != on) { _less.Enabled = _more.Enabled = on; } _less.Visible = _more.Visible = on; _barKey = b; TapBar(); _bar.Invalidate(); }
             if (_l?.Synced != true) { _t.Interval = 100; return; }
@@ -202,7 +224,7 @@ namespace Midias
             Task.Run(async () =>
             {
                 bool failed = false; Lyric l = null; try { l = Lyrics.Local(t, file); if ((l == null || refresh && l.From == "lrclib") && Lyrics.Online) { await Task.Delay(700); if (_want != k) return; t.Dur = _dur; l = await Lyrics.Get(t, file, true, refresh) ?? l; } } catch (Exception ex) { failed = true; Kit.Log("가사 읽기 실패: " + ex.GetType().Name); }
-                try { BeginInvoke(new Action(() => { if (_want != k) return; searchFailed = failed; _l = l; _loadDur = t.Dur; _busy = false; _at = -2; _c.Invalidate(); Sync(); })); } catch { }
+                try { BeginInvoke(new Action(() => { if (_want != k) return; searchFailed = failed; _l = l; Follow(); _loadDur = t.Dur; _busy = false; _at = -2; _c.Invalidate(); Sync(); })); } catch { }
             });
         }
         void Draw(Graphics g)
@@ -212,11 +234,18 @@ namespace Midias
             TextFormatFlags F = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix;
             if (style.Mood != "") F |= style.Align;
             if (_l == null) { TextRenderer.DrawText(g, I18n.T(_busy ? "가사를 찾는 중…" : Lyrics.Online ? searchFailed ? "가사 검색에 실패했습니다. ⋯에서 다시 시도하세요." : "일치하는 가사가 없습니다. 아래에서 곡을 직접 검색해 주세요." : "가사 파일이 없습니다. 설정 › 가사에서 인터넷 찾기를 켤 수 있습니다."), t.Font, new Rectangle(pad, 0, w, _c.Height), t.SubText, F | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter); return; }
+            int edge = style.Mood == "" ? 0 : T.Dpi(style.Mood == "p4" ? 22 : 12);
+            if (edge > 0) g.SetClip(new Rectangle(0, edge, _c.Width, Math.Max(0, _c.Height - 2 * edge)), System.Drawing.Drawing2D.CombineMode.Intersect);
             int gap = T.Dpi(12); if (!_l.Synced) { int y = T.Dpi(24) - (int)_y;
-                if (_l.From == "original") { TextRenderer.DrawText(g, I18n.T("원곡 참고용 · 자동 넘김 꺼짐"), t.Small, new Rectangle(pad, y, w, T.Fh(24)), t.Accent, F); y += T.Fh(32); } foreach (var l in _l.Lines) { int h = Math.Max(T.Dpi(12), TextRenderer.MeasureText(g, l.Value, t.Font, new Size(w, 0), F).Height); if (y + h > 0 && y < _c.Height) TextRenderer.DrawText(g, l.Value, t.Font, new Rectangle(pad, y, w, h), t.Text, F); y += h + gap / 2; } return; }
+                if (_l.From == "original") { TextRenderer.DrawText(g, I18n.T("원곡 참고용 · 자동 넘김 꺼짐"), t.Small, new Rectangle(pad, y, w, T.Fh(24)), t.Accent, F); y += T.Fh(32); } foreach (var l in _l.Lines) { int h = Math.Max(T.Dpi(12), TextRenderer.MeasureText(g, l.Value, t.Font, new Size(w, 0), F).Height); if (y + h > 0 && y < _c.Height) TextRenderer.DrawText(g, l.Value, t.Font, new Rectangle(pad, y, w, h), t.Text, F); y += h + gap / 2; }
+                maxY = Math.Max(0, y + (int)_y + T.Dpi(24) - _c.Height);
+                if (_y > maxY) { _y = maxY; _c.Invalidate(); }
+                return; }
             int High(int i, Font f) => Math.Max(T.Dpi(14), TextRenderer.MeasureText(g, _l.Lines[i].Value == "" ? "♪" : _l.Lines[i].Value, f, new Size(w, 0), F).Height) + gap;
-            if (_hs == null || _hsOf != _l || _hsW != w) { _hsOf = _l; _hsW = w; _hs = _l.Lines.Select((x, i) => High(i, t.Font)).ToArray(); } var hs = (int[])_hs.Clone(); if (_at >= 0 && _at < hs.Length) hs[_at] = High(_at, style.Lead(t, _l.Lines[_at].Value));
-            int a = Math.Max(0, _at), top = _c.Height * 2 / 5 - hs.Take(a).Sum(); for (int i = 0; i < hs.Length; i++) { if (top + hs[i] > 0 && top < _c.Height) { var r = new Rectangle(pad, top, w, hs[i]); if (i == _at) style.Band(g, Rectangle.Inflate(r, T.Dpi(10), 0), i, _l.Lines[i].Value); TextRenderer.DrawText(g, _l.Lines[i].Value == "" ? "♪" : _l.Lines[i].Value, i == _at ? style.Lead(t, _l.Lines[i].Value) : t.Font, r, i == _at ? t.Accent : i < _at ? Kit.Mix(t.SubText, t.Window, .35) : t.SubText, F); _hit.Add(new KeyValuePair<Rectangle, int>(r, i)); } top += hs[i]; }
+            if (_hs == null || _hsOf != _l || _hsW != w) { _hsOf = _l; _hsW = w; _hs = _l.Lines.Select((x, i) => High(i, t.Font)).ToArray(); } var hs = style.Special ? (int[])_hs.Clone() : _hs; if (style.Special && _at >= 0 && _at < hs.Length) hs[_at] = High(_at, style.Lead(t, _l.Lines[_at].Value));
+            followY = hs.Take(Math.Max(0, _at)).Sum();
+            maxY = hs.Sum() - hs.LastOrDefault();
+            int top = _c.Height * 2 / 5 - (int)Math.Min(maxY, browseY ?? followY); for (int i = 0; i < hs.Length; i++) { if (top + hs[i] > edge && top < _c.Height - edge && (hs[i] > _c.Height - 2 * edge || top >= edge && top + hs[i] <= _c.Height - edge)) { var r = new Rectangle(pad, top, w, hs[i]); if (i == _at) style.Band(g, Rectangle.Inflate(r, T.Dpi(10), 0), i, _l.Lines[i].Value); TextRenderer.DrawText(g, _l.Lines[i].Value == "" ? "♪" : _l.Lines[i].Value, i == _at ? style.Lead(t, _l.Lines[i].Value) : t.Font, new Rectangle(r.X,r.Y + gap / 2,r.Width,r.Height - gap), i == _at ? t.Accent : i < _at ? Kit.Mix(t.SubText, t.Window, .35) : t.SubText, F); _hit.Add(new KeyValuePair<Rectangle, int>(r, i)); } top += hs[i]; }
             if (Trace != null && _seen != _at) { _seen = _at; try { File.AppendAllText(Trace, Mono.True + "\t" + (_at < 0 ? -1 : _l.Lines[_at].Key).ToString(System.Globalization.CultureInfo.InvariantCulture) + "\t" + _key + "\n"); } catch { } }
         }
     }
