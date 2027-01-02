@@ -695,3 +695,8 @@ connect clicks on|off | watch [off] [--mic <기기>]	connect clicks on|off | wat
 오른쪽 클릭으로 보기 설정 · 드래그로 이동 · 휠로 자막 크기 또는 가사 줄 조절	Right-click for options · Drag to move · Scroll to resize captions or browse untimed lines
 일치하는 가사가 없습니다. 아래 ⋯에서 다른 버전을 골라 보세요.	No matching lyrics. Try another version under ⋯ below.
 곡에 맞춰 가사 꾸미기	Match lyrics to the track mood
+
+벅스에서 곡 찾기 (브라우저)	Find track on Bugs (browser)
+가사 검색에 실패했습니다. ⋯에서 다시 시도하세요.	Lyrics search failed. Retry under ⋯.
+LRCLIB에 일치하는 가사가 없습니다. ⋯에서 다른 버전이나 벅스 검색을 선택하세요.	No match on LRCLIB. Try another version or search Bugs under ⋯.
+가사 검색에 실패했습니다. 오른쪽 클릭으로 다시 시도하세요.	Lyrics search failed. Right-click to retry.

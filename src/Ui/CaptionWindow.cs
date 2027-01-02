@@ -73,7 +73,7 @@ namespace Midias
         Lyric lyrics;
         string key;
         int line = -1, request, zoom, rows;
-        bool loading, dragging, locked;
+        bool searchFailed, loading, dragging, locked;
         Point start;
         string Pref => "caption." + mode + ".";
         protected override bool ShowWithoutActivation => true;
@@ -138,6 +138,7 @@ namespace Midias
             {
                 m.Items.Add(new ToolStripMenuItem(I18n.T("곡에 맞춰 가사 꾸미기"), null, (s,e) => { Kit.Set("lyrics.mood", !LyricMood.Enabled); Invalidate(); }) { Checked = LyricMood.Enabled });
                 m.Items.Add(I18n.T("한 줄 보기 전환"), null, (s,e) => { rows = rows == 1 ? (mode == 0 ? 5 : 2) : 1; Invalidate(); });
+                if (track != null) LyricsForm.AddSearch(m, track.T.Copy());
                 m.Items.Add(I18n.T("가사 다시 찾기"), null, (s,e) => { key = null; RefreshState(); });
                 if (mode == 2)
                     foreach (int percent in new[] { 60, 80, 100 })
@@ -145,7 +146,9 @@ namespace Midias
                             (s,e) => { Opacity = percent / 100.0; Kit.Set(Pref + "alpha", Opacity); }) { Checked = Math.Abs(Opacity * 100 - percent) < 1 });
             }
             m.Items.Add(I18n.T("닫기"), null, (s,e) => Close());
-            m.Closed += (s,e) => m.Dispose();
+            // Complete WinForms click and close dispatch before disposing the menu.
+            var ui = System.Threading.SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+            m.Closed += (s,e) => ui.Post(_ => { if (!m.IsDisposed) m.Dispose(); }, null);
             m.Show(this, p);
         }
 
@@ -180,10 +183,10 @@ namespace Midias
                 string file = track.Sid == "musiconnect" ? Hub.Jam?.Files?.Heard(Hub.Jam.PlayIndex, out _, out _)?.Path : null;
                 await Task.Delay(450);
                 if (n != request) return;
-                Lyric result = null;
-                try { result = await Task.Run(() => Lyrics.Get(song, file)); } catch (Exception ex) { Kit.Log(ex.GetType().Name); }
+                bool failed = false; Lyric result = null;
+                try { result = await Task.Run(() => Lyrics.Get(song, file, true)); } catch (Exception ex) { failed = true; Kit.Log(ex.GetType().Name); }
                 if (n != request || IsDisposed) return;
-                lyrics = result; loading = false; line = 0; Invalidate();
+                searchFailed = failed; lyrics = result; loading = false; line = 0; Invalidate();
             }
             if (lyrics?.Synced == true && track != null)
             {
@@ -207,7 +210,7 @@ namespace Midias
             }
             if (lyrics == null)
             {
-                Label(I18n.T(track == null ? "재생 중인 음악 없음" : loading ? "가사를 찾는 중…" : "이 곡의 가사를 찾지 못했습니다."), t.Font, t.SubText, 0, Height);
+                Label(I18n.T(track == null ? "재생 중인 음악 없음" : loading ? "가사를 찾는 중…" : searchFailed ? "가사 검색에 실패했습니다. 오른쪽 클릭으로 다시 시도하세요." : "이 곡의 가사를 찾지 못했습니다."), t.Font, t.SubText, 0, Height);
                 return;
             }
             int h = (Height - T.Dpi(10)) / rows;

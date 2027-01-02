@@ -187,6 +187,16 @@ namespace Midias.Tests
             Is(!Lyrics.TitleMatches(unknown, new[] { Candidate("Test") }).Single().ManualOnly, "placeholder artist falls back to title and length");
             var other = MiniJson.O("artistName", "Else", "trackName", "Example", "duration", 211.0, "plainLyrics", "sample");
             Is(Lyrics.TitleMatches(unknown, new[] { Candidate("Test"), other }).All(v => v.ManualOnly), "ambiguous title needs confirmation");
+            var bilingual = MiniJson.O("artistName","가수 (Singer)","trackName","노래 (Song)","duration",210.0,"plainLyrics","시험");
+            var testSong = new Track { Title = "노래", Artist = "Singer", Dur = 210 };
+            Is(!Lyrics.Alternatives(testSong, new[]{ bilingual }).Single().ManualOnly, "Korean bilingual artist");
+            testSong.Artist = "Release";
+            Is(Lyrics.Alternatives(testSong, new[]{ bilingual }).Single().ManualOnly, "no guess for unknown singer");
+            Is(Lyrics.Names("노래 (Live)").Count() == 1, "edition is not alias");
+            var hint = new Track { Title = "Kakera", Artist = "Release", Dur = 147 };
+            Is(Lyrics.KakeraHint(hint), "placeholder metadata hint");
+            hint.Dur = 210;
+            Is(!Lyrics.KakeraHint(hint), "same title different recording");
             unknown.Dur = 0;
             Is(Lyrics.TitleMatches(unknown, new[] { other }).Single().ManualOnly, "missing duration is ambiguous");
             var side = Path.Combine(Lyrics.Dir, Guid.NewGuid().ToString("N"));
