@@ -1,12 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- namu/make.py 가 만든 파일 -->
+<!-- Midias adaptive launcher monochrome (Swiss Duotone) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-  <group android:pivotX="54" android:pivotY="54" android:scaleX="1.000" android:scaleY="1.000">
-    <path android:fillType="evenOdd" android:fillColor="#FFFFFF" android:pathData="M37,36L37,73C37,75.21 35.21,77 33,77L33,77C30.79,77 29,75.21 29,73L29,36C29,33.79 30.79,32 33,32L33,32C35.21,32 37,33.79 37,36Z" />
-    <path android:fillType="evenOdd" android:fillColor="#FFFFFF" android:pathData="M47.5,44L47.5,62C47.5,64.21 45.71,66 43.5,66L43.5,66C41.29,66 39.5,64.21 39.5,62L39.5,44C39.5,41.79 41.29,40 43.5,40L43.5,40C45.71,40 47.5,41.79 47.5,44Z" />
-    <path android:fillType="evenOdd" android:fillColor="#FFFFFF" android:fillAlpha="0.55" android:pathData="M58,53L58,71C58,73.21 56.21,75 54,75L54,75C51.79,75 50,73.21 50,71L50,53C50,50.79 51.79,49 54,49L54,49C56.21,49 58,50.79 58,53Z" />
-    <path android:fillType="evenOdd" android:fillColor="#FFFFFF" android:pathData="M68.5,44L68.5,62C68.5,64.21 66.71,66 64.5,66L64.5,66C62.29,66 60.5,64.21 60.5,62L60.5,44C60.5,41.79 62.29,40 64.5,40L64.5,40C66.71,40 68.5,41.79 68.5,44Z" />
-    <path android:fillType="evenOdd" android:fillColor="#FFFFFF" android:pathData="M79,36L79,73C79,75.21 77.21,77 75,77L75,77C72.79,77 71,75.21 71,73L71,36C71,33.79 72.79,32 75,32L75,32C77.21,32 79,33.79 79,36Z" />
-  </group>
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="19"
+        android:translateY="19"
+        android:scaleX="0.70"
+        android:scaleY="0.70">
+        <path
+            android:pathData="M25.25,42h0a4.25,4.25 0 0,1 4.25,4.25v7.5a4.25,4.25 0 0,1 -4.25,4.25h-0a4.25,4.25 0 0,1 -4.25,-4.25v-7.5a4.25,4.25 0 0,1 4.25,-4.25z"
+            android:fillColor="#80FFFFFF" />
+        <path
+            android:pathData="M37.75,28h0a4.25,4.25 0 0,1 4.25,4.25v35.5a4.25,4.25 0 0,1 -4.25,4.25h-0a4.25,4.25 0 0,1 -4.25,-4.25v-35.5a4.25,4.25 0 0,1 4.25,-4.25z"
+            android:fillColor="#FFFFFF" />
+        <path
+            android:pathData="M50.25,36h0a4.25,4.25 0 0,1 4.25,4.25v19.5a4.25,4.25 0 0,1 -4.25,4.25h-0a4.25,4.25 0 0,1 -4.25,-4.25v-19.5a4.25,4.25 0 0,1 4.25,-4.25z"
+            android:fillColor="#80FFFFFF" />
+        <path
+            android:pathData="M62.75,22h0a4.25,4.25 0 0,1 4.25,4.25v47.5a4.25,4.25 0 0,1 -4.25,4.25h-0a4.25,4.25 0 0,1 -4.25,-4.25v-47.5a4.25,4.25 0 0,1 4.25,-4.25z"
+            android:fillColor="#FFFFFF" />
+        <path
+            android:pathData="M75.25,40h0a4.25,4.25 0 0,1 4.25,4.25v11.5a4.25,4.25 0 0,1 -4.25,4.25h-0a4.25,4.25 0 0,1 -4.25,-4.25v-11.5a4.25,4.25 0 0,1 4.25,-4.25z"
+            android:fillColor="#80FFFFFF" />
+    </group>
 </vector>
