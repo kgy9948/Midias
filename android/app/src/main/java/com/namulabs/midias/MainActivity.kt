@@ -26,7 +26,7 @@ class MainActivity : ComponentActivity() {
     companion object { @Volatile var visible = false; private set }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState); AfterUpdate.korean = { Kv.ko }; AfterUpdate.seen(this); Kv.system(resources.configuration); enableEdgeToEdge(); if (savedInstanceState == null) route(intent)
-        setContent { NowLook { Surface(Modifier.fillMaxSize(), color = LocalLook.current.window, contentColor = LocalLook.current.text) { if (Ui.wizard) Wizard() else Root() } } }
+        setContent { NowLook { MidiasAppearance { Surface(Modifier.fillMaxSize(), color = LocalLook.current.window, contentColor = LocalLook.current.text) { if (Ui.wizard) Wizard() else Root() } } } }
         NowBoot.play(this, savedInstanceState, NowThemes.isDark(this))
         FreeDroidWarn.korean = { Kv.ko }; FreeDroidWarn.attach(this, savedInstanceState, { warnLook(this) }, ready = { !Ui.wizard && !NowBoot.showing })
     }

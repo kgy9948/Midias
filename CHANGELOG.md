@@ -1,5 +1,16 @@
 # 변경 내역
 
+## 0.12.0
+- 가사 검색에서 같은 음원의 한국어 가사를 우선합니다. 가수 이름이 Release처럼 잘못 잡히면 곡명과 재생 길이를 비교합니다. 다른 편곡의 가사는 자동 넘김 없이 참고할 수 있습니다.
+- 설정에서 글꼴과 강조색을 고릅니다. 곡명과 앨범에 맞춘 가사 꾸미기는 처음에 꺼져 있습니다.
+- 가사만 보기, 최소 정보, 컨트롤러와 PC용 데스크톱 자막을 추가했습니다.
+
+---
+
+- Prefer Korean lyrics for matching recordings. When the artist is a placeholder, compare title and duration. Lyrics from a different arrangement are shown without auto-scroll.
+- Pick a font and accent colour. Optional styling based on track and album tags starts off.
+- Added lyrics, minimal and controller views, plus desktop captions.
+
 ## 0.11.0 (2027-01-01)
 예전 버전의 기기와 그대로 함께 쓸 수 있습니다. 새 기능은 두 기기 모두 0.11 이어야 서로 맞춰집니다
 - **곡 손질** (재생 카드의 더 보기): 노래 앞의 긴 인사말이나 끝의 침묵을 건너뛰고, 듣고 싶지 않은 곡은 나올 때마다 넘깁니다. 유튜브 뮤직 · 스포티파이 · 내 파일 등 어느 앱에서 나오든 적용되고, 연결한 기기끼리 저절로 맞춰집니다. 길이가 다른 음원에는 적용하지 않고, 앞으로 되돌려 들으면 그대로 둡니다

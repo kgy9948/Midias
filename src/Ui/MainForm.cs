@@ -21,7 +21,7 @@ namespace Midias
             _me = this; var wa = Screen.FromPoint(Cursor.Position).WorkingArea; MinimumSize = new Size(Math.Min(T.Dpi(820), wa.Width - 40), Math.Min(T.Dpi(560), wa.Height - 40)); Content.ControlAdded += (s, e) => DarkScroll.Apply(e.Control);
             AddFillPage("now", "지금 재생", Ui.Note, BuildNow); AddPage("connect", "MusiConnect", "\uE93E", BuildConnect); AddPage("devices", "기기", "\uE772", BuildDevices); AddPage("history", "들은 기록", "\uE81C", BuildHistory); ExtraSettings = BuildMore; AddSettingsPage();
             _tick.Tick += (s, e) => { if (_dirty && Visible) { _dirty = false; Run(_onState); } if (_trayDirty) { _trayDirty = false; Run(TrayText); } if (Visible && WindowState != FormWindowState.Minimized) Run(_onTick); Hub.UiOpen = Visible && WindowState != FormWindowState.Minimized; }; _tick.Start();
-            Hub.Changed += OnHub; Hub.Notice += OnNotice; Hub.Invited += OnInvited; Hub.Node.PairingChanged += OnPairing; if (MiniForm.IsOpen) { MiniForm.CloseIt(); MiniForm.Toggle(); }      // 새 테마 · 언어로
+            Hub.Changed += OnHub; Hub.Notice += OnNotice; Hub.Invited += OnInvited; Hub.Node.PairingChanged += OnPairing; CaptionWindow.Restyle(); if (MiniForm.IsOpen) { MiniForm.CloseIt(); MiniForm.Toggle(); }      // 새 테마 · 언어로
             FormClosed += (s, e) => { Hub.Changed -= OnHub; Hub.Notice -= OnNotice; Hub.Invited -= OnInvited; Hub.Node.PairingChanged -= OnPairing; _tick.Dispose(); UnHot(); if (Page == "devices" && !Rebuilding) Hub.Node.ClosePairing(); };
             Shown += (s, e) =>
             {
@@ -130,7 +130,7 @@ namespace Midias
                 m.Opening += (s, e) =>
                 {
                     e.Cancel = false; m.Renderer = new TMenuRenderer(); m.Font = T.Cur.Font; m.Items.Clear(); foreach (var d in Hub.Devs().Where(d => d.Online && d.S.Main != null).Take(5)) { var p = d.S.Main; var i = Item((p.Playing ? "▶ " : "❚❚ ") + (p.T.Title.Length > 32 ? p.T.Title.Substring(0, 32) + "…" : p.T.Title) + "  ·  " + d.Name, null); i.DropDownItems.Add(Item(p.Playing ? "일시 정지" : "재생", () => Do(d, p.Sid, p.Playing ? "pause" : "play"))); i.DropDownItems.Add(Item("다음 곡", () => Do(d, p.Sid, "next"), p.Can.Contains("next"))); i.DropDownItems.Add(Item("이전 곡", () => Do(d, p.Sid, "prev"), p.Can.Contains("prev"))); if (!d.Me) i.DropDownItems.Add(Item("이 PC 에서 이어 듣기", () => { _me.ShowMain(); _me.Move(d, p, Hub.Node.Me.Id, _me.Nav); })); m.Items.Add(i); }
-                    if (m.Items.Count > 0) m.Items.Add(new ToolStripSeparator()); m.Items.Add(Item("Midias 열기", () => _me.ShowMain())); m.Items.Add(Item("작은 플레이어", MiniForm.Toggle, true, MiniForm.IsOpen)); if (Hub.Jam != null || Hub.Guest != null) m.Items.Add(Item("MusiConnect 끝내기", () => { Hub.StopJam(); Hub.LeaveGuest(); })); m.Items.Add(new ToolStripSeparator()); m.Items.Add(Item("끝내기", QuitApp));
+                    if (m.Items.Count > 0) m.Items.Add(new ToolStripSeparator()); m.Items.Add(Item("Midias 열기", () => _me.ShowMain())); CaptionWindow.AddModes(m.Items); m.Items.Add(Item("작은 플레이어", MiniForm.Toggle, true, MiniForm.IsOpen)); if (Hub.Jam != null || Hub.Guest != null) m.Items.Add(Item("MusiConnect 끝내기", () => { Hub.StopJam(); Hub.LeaveGuest(); })); m.Items.Add(new ToolStripSeparator()); m.Items.Add(Item("끝내기", QuitApp));
                 }; m.Items.Add("…"); _tray.ContextMenuStrip = m;
             }
             TrayText();
@@ -138,7 +138,7 @@ namespace Midias
         void TrayText() { if (_tray == null) return; var p = Hub.Devs().Where(d => d.Online).Select(d => d.S.Main).FirstOrDefault(x => x != null && x.Playing); string s = p == null ? "Midias" : p.T.Title + (p.T.Artist != "" ? " — " + p.T.Artist : ""); if (s.Length > 62) s = s.Substring(0, 61) + "…"; try { if (_tray.Text != s) _tray.Text = s; } catch { } }
         public void ShowMain() { if (!Visible) Show(); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); _dirty = true; }
         public static void ShowIt() => _me?.ShowMain();
-        public static void QuitApp() { var m = _me; if (m == null) return; if (m.InvokeRequired) { m.BeginInvoke(new Action(QuitApp)); return; } _exit = true; if (_tray != null) _tray.Visible = false; MiniForm.CloseIt(); Application.Exit(); }
+        public static void QuitApp() { var m = _me; if (m == null) return; if (m.InvokeRequired) { m.BeginInvoke(new Action(QuitApp)); return; } _exit = true; if (_tray != null) _tray.Visible = false; CaptionWindow.End(); MiniForm.CloseIt(); Application.Exit(); }
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             if (e.CloseReason == CloseReason.UserClosing && !_exit && !Rebuilding && !Demo.On && !DevShot.On && Kit.GetBool("tray.stay", true)) { e.Cancel = true; Hide(); Hub.UiOpen = false; if (Page == "devices") Hub.Node.ClosePairing(); if (!Kit.GetBool("tray.told", false)) { Kit.Set("tray.told", true); _tray?.ShowBalloonTip(4000, "Midias", I18n.T("다른 기기와 연결을 지키려고 알림 영역에 남아 있습니다. 끝내려면 아이콘을 오른쪽 클릭하세요."), ToolTipIcon.None); } return; }

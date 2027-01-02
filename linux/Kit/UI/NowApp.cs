@@ -21,7 +21,13 @@ namespace NowKit
     {
         static Func<Window> _make; static IClassicDesktopStyleApplicationLifetime _life; public static Window Main { get; internal set; }
         /// <summary>화면 글꼴 · 명조 글꼴 (없으면 null)</summary>
-        public static FontFamily Font { get; private set; } = FontFamily.Default; public static FontFamily Serif { get; private set; }
+        static FontFamily _baseFont = FontFamily.Default;
+        public static FontFamily Font { get; private set; } = FontFamily.Default;
+        internal static void PickFont()
+        {
+            var name = Kit.Get("midias.font", "");
+            Font = name.Length > 0 && SkiaSharp.SKFontManager.Default.FontFamilies.Contains(name) ? new FontFamily(name) : _baseFont;
+        } public static FontFamily Serif { get; private set; }
         /// <summary>설정 파일이 없던 첫 실행이거나 처음 설정을 끝내지 않음</summary>
         public static bool FirstRun { get; private set; } public static bool Minimized { get; private set; }
         /// <summary>창으로 켰을 때의 인자 (파일 경로 등. 킷의 인자는 뺌)</summary>
@@ -71,7 +77,7 @@ namespace NowKit
         {
             var have = SkiaSharp.SKFontManager.Default.FontFamilies.ToHashSet(StringComparer.OrdinalIgnoreCase); string Pick(params string[] l) => l.FirstOrDefault(have.Contains); FontFamily F(string n) => n == null ? null : new FontFamily(n);
             string k = Pick("Pretendard Variable", "Pretendard", "Noto Sans CJK KR", "Noto Sans KR", "Source Han Sans KR", "Spoqa Han Sans Neo", "NanumBarunGothic", "NanumGothic", "Nanum Gothic", "Malgun Gothic", "UnDotum", "Baekmuk Dotum"), e = Pick("Inter", "Ubuntu", "Cantarell", "Noto Sans", "Open Sans", "DejaVu Sans", "Liberation Sans", "Segoe UI");
-            Serif = F(Pick("Noto Serif CJK KR", "Noto Serif KR", "Source Han Serif KR", "Nanum Myeongjo", "NanumMyeongjo", "UnBatang", "Baekmuk Batang", "Batang")); NoKoreanFont = k == null && SkiaSharp.SKFontManager.Default.MatchCharacter('가') == null; string f = k ?? e ?? have.FirstOrDefault() ?? "sans-serif"; Font = F(f); return new FontManagerOptions { DefaultFamilyName = f, FontFallbacks = new[] { k, e }.Where(x => x != null && x != f).Select(x => new FontFallback { FontFamily = F(x) }).ToArray() };
+            Serif = F(Pick("Noto Serif CJK KR", "Noto Serif KR", "Source Han Serif KR", "Nanum Myeongjo", "NanumMyeongjo", "UnBatang", "Baekmuk Batang", "Batang")); NoKoreanFont = k == null && SkiaSharp.SKFontManager.Default.MatchCharacter('가') == null; string f = k ?? e ?? have.FirstOrDefault() ?? "sans-serif"; _baseFont = Font = F(f); return new FontManagerOptions { DefaultFamilyName = f, FontFallbacks = new[] { k, e }.Where(x => x != null && x != f).Select(x => new FontFallback { FontFamily = F(x) }).ToArray() };
         }
         /// <summary>마지막으로 다시 실행된 때 데스크톱이 준 표 (다른 창을 앞으로 가져올 때 X11Help.Front 에)</summary>
         public static string LastStart { get; private set; }

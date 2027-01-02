@@ -175,7 +175,36 @@ namespace Midias.Tests
         {
             var l = Lyric.Parse("[length:03:20.5]\n[offset:+200]\n[00:10.20]a\n[00:12.70][00:20.70]b\n[00:15.2]", "x"); Is(l.Synced && l.Lines.Count == 4 && Math.Abs(l.Lines[0].Key - 10) < 1e-9 && l.Lines[3].Value == "b" && Math.Abs(l.Dur - 200.5) < 1e-9, "parse"); Is(l.At(9.9) == -1 && l.At(10) == 0 && l.At(12.4) == 0 && l.At(12.5) == 1, "line at"); Is(l.At(12.35, 1) == 1 && l.At(12.1, 1) == 0 && l.At(12.35) == 0, "no flicker on small corrections"); Is(Math.Abs(l.Next(10) - 2.47) < 1e-6, "next line"); Is(l.Off(199) == 0 && Math.Abs(l.Off(190) - 10.5) < 1e-9, "other version");
             object V(double d, string syn, string plain = "p") => MiniJson.O("albumName", "A" + d, "duration", d, "syncedLyrics", syn, "plainLyrics", plain); var k = Lyrics.Rank(new[] { V(208, "[00:01.00]live"), V(201, null), V(201.5, "[00:01.00]right"), V(300, "[00:01.00]far"), V(199, null, null) }, 200); Is(k.Count == 3 && k[0].Dur == 201.5 && k[1].Dur == 201 && k[2].Dur == 208, "version order " + string.Join(",", k.Select(x => x.Dur)));
-            var t = new Track { Title = "시험 곡 " + Guid.NewGuid(), Artist = "시험", Dur = 200 }; Lyrics.Keep(t, k[2]); var g = Lyrics.Local(t); Is(g != null && Math.Abs(g.Off(200) - 8) < .01, "kept with its length"); t.Dur = 260; Is(Lyrics.Local(t) == null, "not used for another recording"); foreach (var f in System.IO.Directory.GetFiles(Lyrics.Dir, "_*-200.lrc")) System.IO.File.Delete(f);
+            Is(Lyrics.OriginalTitle("Example (Live) [2025 Remaster]") == "Example" && Lyrics.OriginalTitle("제목 - 리믹스") == "제목", "remove edition only");
+            Is(Lyrics.OriginalTitle("Example (Part II)") == "Example (Part II)", "keep meaningful title");
+            var edition = new Track { Title = "Example (Live)", Artist = "Test", Dur = 360 };
+            object Candidate(string artist) => MiniJson.O("artistName", artist, "trackName", "Example", "duration", 210.0, "syncedLyrics", "[00:01]예시 1\n[00:02]예시 2");
+            var alt = Lyrics.OtherRecordings(edition, new[] { Candidate("Test"), Candidate("Other") });
+            Is(alt.Count == 1 && alt[0].Original && !alt[0].Synced && !alt[0].Text.Contains("00:"), "original without unrelated timing");
+            Is(LyricMood.Detect("Film OST") == "cinema" && LyricMood.Detect("Boss BGM") == "game", "soundtrack mood");
+            Is(LyricMood.Detect("Lost") == "" && LyricMood.Detect("Piano") == "soft" && LyricMood.Detect("댄스") == "energy", "mood boundaries");
+            var unknown = new Track { Title = "Example", Artist = "Release", Dur = 210 };
+            Is(!Lyrics.TitleMatches(unknown, new[] { Candidate("Test") }).Single().ManualOnly, "placeholder artist falls back to title and length");
+            var other = MiniJson.O("artistName", "Else", "trackName", "Example", "duration", 211.0, "plainLyrics", "sample");
+            Is(Lyrics.TitleMatches(unknown, new[] { Candidate("Test"), other }).All(v => v.ManualOnly), "ambiguous title needs confirmation");
+            unknown.Dur = 0;
+            Is(Lyrics.TitleMatches(unknown, new[] { other }).Single().ManualOnly, "missing duration is ambiguous");
+            var side = Path.Combine(Lyrics.Dir, Guid.NewGuid().ToString("N"));
+            try
+            {
+                File.WriteAllText(side + ".en.lrc", "sample");
+                Is(Lyrics.Local(unknown, side + ".wav").Lines.First().Value == "sample", "local English sidecar");
+                File.WriteAllText(side + ".ko.lrc", "예시");
+                Is(Lyrics.Local(unknown, side + ".wav").Lines.First().Value == "예시", "local Korean preference");
+            }
+            finally { File.Delete(side + ".en.lrc"); File.Delete(side + ".ko.lrc"); }
+            var multilingual = Lyrics.Rank(new[] { V(200, "[00:01]sample"), V(201, null, "한국어 예시"), V(202, "[00:01]한글 예시", null), V(201, null, "한국어 예시") }, 200);
+            Is(multilingual.Count == 3 && multilingual[0].Korean && multilingual[0].Synced && multilingual[1].Korean, "Korean preference and dedup");
+            Is(!Lyrics.Rank(new[] { V(200, "sample"), V(212, "한글") }, 200)[0].Korean, "recording before language");
+            Is(Lyrics.Rank(new[] { V(200, "sample", "한국어 예시") }, 200)[0].Korean, "plain Korean beside timed Latin");
+            Is(Lyrics.ScriptOf("[ar:한국어]\n[00:01]テスト") == "일본어" && Lyrics.ScriptOf("Пример") == "키릴 문자", "script without metadata");
+            Is(Lyrics.ScriptOf("sample\n한글") == "한국어 포함", "mixed script");
+            var t = new Track { Title = "시험 곡 " + Guid.NewGuid(), Artist = "시험", Dur = 200 }; Lyrics.Keep(t, k[2]); var g = Lyrics.Local(t); Is(g != null && Math.Abs(g.Off(200) - 8) < .01, "kept with its length"); t.Dur = 260; Is(Lyrics.Local(t) == null, "not used for another recording"); System.IO.File.Delete(System.IO.Path.Combine(Lyrics.Dir, "_" + Cr.Hex(Cr.Sha(Cr.U(t.Key)), 8) + "-200.lrc"));
             var bt = new OutDev { Id = "1", Name = "이어폰 " + Guid.NewGuid(), Kind = "bt", On = true }; var sp = new OutDev { Id = "2", Name = "스피커", Kind = "speaker" }; Is(LyricSync.Out("d", "pc", bt) == LyricSync.BtDefault && LyricSync.Out("d", "pc", sp) == 0 && LyricSync.Out("d", "phone", bt) == 0, "bluetooth default"); LyricSync.SetOut("d", bt, 0); Is(LyricSync.Out("d", "pc", bt) == 0, "zero is remembered for a device"); LyricSync.SetOut("d", bt, null); LyricSync.SetSong(t, -300); Is(LyricSync.Song(t) == -300, "song"); LyricSync.SetSong(t, 0); Is(LyricSync.Song(t) == 0, "song reset");
             var p = Play.From(MiniJson.Parse(MiniJson.Write(new Play { Playing = true, Hold = true, Pos = 7 }.ToJson()))); Thread.Sleep(60); Is(p.Hold && Math.Abs(p.Now - 7) < .01, "hold stands still");
         }

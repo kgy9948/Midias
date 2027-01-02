@@ -306,7 +306,31 @@ namespace NowKit
             t.Accent2 = t.Accent; t.Ctl = t.SubText; t.Marker = Mix(t.Surface, t.Accent, t.Dark ? 0.30 : 0.16);
             return t;
         }
-        public static void ApplyTheme() => T.Cur = MakeTheme(ThemeNow);
+        public static void ApplyTheme()
+        {
+            Theme.SetFontOverride(Get("midias.font", ""));
+            var theme = MakeTheme(ThemeNow);
+            int rgb = 0;
+            switch (Kit.Get("midias.accent", ""))
+            {
+                case "blue": rgb = theme.Dark ? 0x88BCFF : 0x185ABD; break;
+                case "purple": rgb = theme.Dark ? 0xC6A3FF : 0x7340BD; break;
+                case "teal": rgb = theme.Dark ? 0x62D9C7 : 0x006D69; break;
+                case "green": rgb = theme.Dark ? 0x88D896 : 0x257039; break;
+                case "orange": rgb = theme.Dark ? 0xFFAC72 : 0xAC4800; break;
+                case "pink": rgb = theme.Dark ? 0xFF9FC7 : 0xB51D65; break;
+            }
+            if (rgb != 0)
+            {
+                var c = Theme.C(rgb);
+                theme.Accent = theme.Accent2 = theme.SidebarSelText = c;
+                theme.AccentText = theme.Dark ? Color.Black : Color.White;
+                theme.AccentHover = Mix(c, theme.AccentText, .08);
+                theme.SidebarSel = Mix(theme.Sidebar, c, .14);
+                theme.Marker = Mix(theme.Surface, c, .16);
+            }
+            T.Cur = theme;
+        }
         public static Color Mix(Color a, Color b, double k) => Color.FromArgb((int)(a.R + (b.R - a.R) * k), (int)(a.G + (b.G - a.G) * k), (int)(a.B + (b.B - a.B) * k));
         public static double Luma(Color c) => (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255;
 

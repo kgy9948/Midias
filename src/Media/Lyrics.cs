@@ -65,6 +65,26 @@ namespace Midias
         public static void SetOut(string dev, OutDev o, int? ms) => Put(OutKey(dev, o), ms);
     }
 
+    public static class LyricMood
+    {
+        public static bool Enabled => Kit.GetBool("lyrics.mood", false);
+        public static string Of(Track t) => t == null || !Enabled ? "" : Detect(t.Title + " " + t.Album);
+        public static string Detect(string meta)
+        {
+            var s = meta.ToLowerInvariant();
+            if (Regex.IsMatch(s, @"\b(ost|o\.s\.t|soundtrack|original score|ending theme|opening theme|dmrv)\b|사운드트랙|오리지널 스코어|주제가|サントラ")) return "cinema";
+            if (Regex.IsMatch(s, @"\b(bgm|game music|battle|arcade|8.bit|chiptune|djmax)\b|게임 음악|전투|ゲーム音楽")) return "game";
+            if (Regex.IsMatch(s, @"\b(acoustic|ballad|piano|calm|sleep|lo.fi|chill)\b|발라드|피아노|어쿠스틱|자장가")) return "soft";
+            if (Regex.IsMatch(s, @"\b(edm|rock|metal|dance|remix|techno)\b|리믹스|댄스|메탈")) return "energy";
+            return "";
+        }
+        public static int Ink(string mood, bool dark) =>
+            mood == "cinema" ? (dark ? 0xFFD98C : 0x7B4C00) :
+            mood == "game" ? (dark ? 0x65E6DC : 0x006561) :
+            mood == "soft" ? (dark ? 0xC0C9FF : 0x454897) :
+            mood == "energy" ? (dark ? 0xFF98B4 : 0xAA1849) : 0;
+    }
+
     public static class Lyrics
     {
         /// <summary>이만큼까지는 같은 음원으로 봄 (초)</summary>
@@ -84,7 +104,10 @@ namespace Midias
         {
             try { var m = MineOf(t); if (File.Exists(m)) { var l = Lyric.Parse(File.ReadAllText(m, Encoding.UTF8), "mine"); if (l?.Synced == true) return l; } } catch { }
             var c = new List<string>(); if (file != null) c.Add(Path.ChangeExtension(file, ".lrc")); c.Add(Path.Combine(Dir, Safe(t.Artist + " - " + t.Title) + ".lrc")); c.Add(Path.Combine(Dir, Safe(t.Title) + ".lrc"));
-            foreach (var f in c) try { if (File.Exists(f)) { var l = Lyric.Parse(OldText.Read(f), "file"); if (l != null) return l; } } catch { }
+            // A language-specific sidecar is an explicit local choice, before any network result.
+            var names = c.SelectMany(f => new[] { ".ko.lrc", ".ko-KR.lrc", ".kor.lrc", ".lrc", ".ja.lrc", ".en.lrc", ".zh.lrc" }
+                .Select(ext => Path.ChangeExtension(f, ext)));
+            foreach (var f in names) try { if (File.Exists(f)) { var l = Lyric.Parse(OldText.Read(f), "file"); if (l != null) return l; } } catch { }
             try { return Cached(t); } catch { return null; }
         }
 
@@ -99,29 +122,189 @@ namespace Midias
         }
         public static void DropMine(Track t) { try { File.Delete(MineOf(t)); } catch (Exception ex) { Kit.Log("가사 시각 지우기 실패: " + ex.Message); } }
 
-        public sealed class Version { public string Album = "", Text; public double Dur; public bool Synced; }
-        /// <summary>찾은 것들에서 고르는 순서: 길이가 맞고 시각이 있는 것 → 길이가 맞는 것 → 길이가 다르지만 시각이 있는 것 (화면에 '다른 버전' 이라고 알림)</summary>
-        public static List<Version> Rank(IEnumerable<object> found, double dur) => found.Select(x => new Version { Album = Track.S(x, "albumName", 120), Dur = MiniJson.Num(x, 0, "duration"), Synced = !string.IsNullOrEmpty(MiniJson.Str(x, "syncedLyrics")), Text = MiniJson.Str(x, "syncedLyrics") is string s && s != "" ? s : MiniJson.Str(x, "plainLyrics") })
-            .Where(v => !string.IsNullOrEmpty(v.Text) && (dur <= 0 || Math.Abs(v.Dur - dur) <= Far)).OrderBy(v => dur > 0 && Math.Abs(v.Dur - dur) > Near ? (v.Synced ? 2 : 3) : v.Synced ? 0 : 1).ThenBy(v => dur > 0 ? Math.Abs(v.Dur - dur) : 0).ToList();
-        static string Q(Track t) => "track_name=" + Uri.EscapeDataString(t.Title) + "&artist_name=" + Uri.EscapeDataString(t.Artist);
-        public static async Task<List<Version>> Search(Track t) => Rank(MiniJson.Arr(MiniJson.Parse(await Web.H.GetStringAsync("https://lrclib.net/api/search?" + Q(t)).ConfigureAwait(false))) ?? new List<object>(), t.Dur);
+        public sealed class Version
+        {
+            public string Album = "", Artist = "", Text, Script;
+            public double Dur;
+            public bool Synced, Original, ManualOnly;
+            public bool Korean => Script == "한국어" || Script == "한국어 포함";
+        }
+
+        // Infer writing systems from the body only. A Latin script does not imply English.
+        static readonly Regex Tags = new Regex(@"\[[^\]\r\n]*\]|<[^>\r\n]*>", RegexOptions.Compiled);
+        public static string ScriptOf(string text)
+        {
+            int ko = 0, kana = 0, han = 0, latin = 0, cyr = 0, other = 0;
+            foreach (char c in Tags.Replace(text ?? "", ""))
+            {
+                if (!char.IsLetter(c)) continue;
+                if (c >= '가' && c <= '힣' || c >= '\u1100' && c <= '\u11ff' || c >= '\u3131' && c <= '\u318e') ko++;
+                else if (c >= '\u3040' && c <= '\u30ff') kana++;
+                else if (c >= '\u3400' && c <= '\u9fff') han++;
+                else if (c <= '\u024f') latin++;
+                else if (c >= '\u0400' && c <= '\u052f') cyr++;
+                else other++;
+            }
+            int rest = kana + han + latin + cyr + other;
+            if (ko > 0 && ko >= rest) return "한국어";
+            if (ko >= 2 && ko * 10 >= rest) return "한국어 포함";
+            if (kana > 0 && kana + han >= latin) return "일본어";
+            if (han > 0 && han >= latin) return "한자";
+            if (cyr > 0 && cyr >= latin) return "키릴 문자";
+            return latin > 0 && latin >= other ? "라틴 문자" : "기타 문자";
+        }
+
+        static IEnumerable<Version> Candidates(object item)
+        {
+            string album = Track.S(item, "albumName", 120);
+            double seconds = MiniJson.Num(item, 0, "duration");
+            string timed = MiniJson.Str(item, "syncedLyrics"), plain = MiniJson.Str(item, "plainLyrics");
+            Version Make(string value, bool synced) => new Version {
+                Artist = Track.S(item, "artistName", 120), Album = album, Dur = seconds, Text = value, Synced = synced, Script = ScriptOf(value)
+            };
+            if (string.IsNullOrWhiteSpace(timed))
+            {
+                if (!string.IsNullOrWhiteSpace(plain)) yield return Make(plain, false);
+                yield break;
+            }
+            var first = Make(timed, true);
+            yield return first;
+            if (!string.IsNullOrWhiteSpace(plain))
+            {
+                var second = Make(plain, false);
+                if (second.Script != first.Script) yield return second;
+            }
+        }
+
+        // Recording length first, then Korean, timestamps, and closest duration.
+        public static List<Version> Rank(IEnumerable<object> found, double dur) =>
+            Ordered(found.SelectMany(Candidates), dur);
+
+        static List<Version> Ordered(IEnumerable<Version> versions, double dur) =>
+            versions
+                .Where(v => dur <= 0 || Math.Abs(v.Dur - dur) <= Far)
+                .OrderBy(v => dur > 0 && Math.Abs(v.Dur - dur) > Near)
+                .ThenByDescending(v => v.Korean)
+                .ThenByDescending(v => v.Synced)
+                .ThenBy(v => dur > 0 ? Math.Abs(v.Dur - dur) : 0)
+                .GroupBy(v => v.Text.Trim(), StringComparer.Ordinal).Select(g => g.First()).ToList();
+
+        static string Q(Track t) => "track_name=" + Uri.EscapeDataString(t.Title) +
+            (string.IsNullOrWhiteSpace(t.Artist) ? "" : "&artist_name=" + Uri.EscapeDataString(t.Artist));
+        // Only remove well-known version suffixes. Parentheses can be part of a song title.
+        static readonly Regex Edition = new Regex(
+            @"(?:\s*[\[(（【]|\s+[-–—]\s+)(?=[^\[\]()（）【】\r\n]{1,90}[\])）】]?\s*$)[^\[\]()（）【】\r\n]*(?:\b(?:live|remix|remaster(?:ed)?|version|ver|acoustic|cover|edit|sped up|slowed|nightcore|music video|official video|mv|audio|lyrics?|feat|ft)\b|라이브|리믹스|버전|커버|어쿠스틱|ライブ|バージョン)[^\[\]()（）【】\r\n]*[\])）】]?\s*$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+        internal static string OriginalTitle(string title)
+        {
+            string value = title.Trim();
+            for (int i = 0; i < 4; i++)
+            {
+                var shorter = Edition.Replace(value, "").Trim();
+                if (shorter.Length == 0 || shorter == value) break;
+                value = shorter;
+            }
+            return value;
+        }
+        static string Identity(string value) => string.Concat(value.Normalize(NormalizationForm.FormKC).ToLowerInvariant().Where(char.IsLetterOrDigit));
+        internal static List<Version> OtherRecordings(Track t, IEnumerable<object> items)
+        {
+            string artist = Track.Norm(t.Artist), title = Identity(OriginalTitle(t.Title));
+            if (artist.Length == 0 || title.Length == 0) return new List<Version>();
+            var matches = items.Where(x => Track.Norm(Track.S(x, "artistName", 300)) == artist &&
+                Identity(OriginalTitle(Track.S(x, "trackName", 400))) == title);
+            var results = Rank(matches, 0);
+            foreach (var v in results)
+            {
+                // Different arrangements can have a different intro and line order.
+                var parsed = Lyric.Parse(v.Text, "original");
+                v.Text = parsed == null ? "" : string.Join("\n", parsed.Lines.Select(x => x.Value));
+                v.Synced = false;
+                v.Original = true;
+            }
+            return results.Where(v => !string.IsNullOrWhiteSpace(v.Text)).ToList();
+        }
+        static async Task<List<object>> Lookup(Track t)
+        {
+            var data = await Web.H.GetStringAsync("https://lrclib.net/api/search?" + Q(t)).ConfigureAwait(false);
+            return MiniJson.Arr(MiniJson.Parse(data)) ?? new List<object>();
+        }
+        internal static bool MissingArtist(string artist) =>
+            new[] { "", "release", "unknown", "unknownartist", "variousartists", "알수없음" }.Contains(Identity(artist ?? ""));
+
+        internal static List<Version> TitleMatches(Track t, IEnumerable<object> items)
+        {
+            // Title alone is not enough. Only one artist at the matching duration may be picked automatically.
+            var title = Identity(t.Title);
+            if (title.Length == 0) return new List<Version>();
+            var exact = items.Where(x => Identity(Track.S(x, "trackName", 400)) == title).ToList();
+            var found = Rank(exact, t.Dur);
+            var close = found.Where(v => t.Dur > 0 && Math.Abs(v.Dur - t.Dur) <= Near).ToList();
+            var artists = exact.Where(x => Math.Abs(MiniJson.Num(x, 0, "duration") - t.Dur) <= Near)
+                .Select(x => Identity(Track.S(x, "artistName", 300))).Distinct().ToList();
+            foreach (var v in found)
+                v.ManualOnly = !close.Contains(v) || MissingArtist(v.Artist) ||
+                    (MissingArtist(t.Artist) ? artists.Count != 1 : Track.Norm(v.Artist) != Track.Norm(t.Artist));
+            return found;
+        }
+
+        public static async Task<List<Version>> Search(Track t)
+        {
+            if (!Online || string.IsNullOrWhiteSpace(t.Title)) return new List<Version>();
+            var original = OriginalTitle(t.Title);
+            var artist = Regex.Replace(t.Artist, @"\s+-\s+Topic$", "", RegexOptions.IgnoreCase);
+            bool unknown = MissingArtist(artist);
+            var items = await Lookup(new Track { Title = t.Title, Artist = unknown ? "" : artist }).ConfigureAwait(false);
+            var choices = unknown ? TitleMatches(t, items) :
+                Rank(items.Where(x => Identity(Track.S(x, "trackName", 400)) == Identity(t.Title) &&
+                    Track.Norm(Track.S(x, "artistName", 300)) == Track.Norm(artist)), t.Dur);
+            if (!unknown && Online && original != t.Title)
+            {
+                try { items.AddRange(await Lookup(new Track { Title = original, Artist = artist }).ConfigureAwait(false)); }
+                catch (Exception ex) { Kit.Log("원곡 확인 실패: " + ex.GetType().Name); }
+            }
+            if (!unknown && choices.Count == 0 && Online)
+            {
+                try { choices.AddRange(TitleMatches(t, await Lookup(new Track { Title = t.Title }).ConfigureAwait(false))); }
+                catch (Exception ex) { Kit.Log("제목 검색 실패: " + ex.GetType().Name); }
+            }
+            if (!unknown)
+                choices.AddRange(OtherRecordings(t, items.Where(x => t.Dur > 0 && Math.Abs(MiniJson.Num(x, 0, "duration") - t.Dur) > Far ||
+                    Identity(Track.S(x, "trackName", 400)) != Identity(t.Title))));
+            return choices.OrderBy(v => v.ManualOnly).GroupBy(v => v.Text.Trim()).Select(g => g.First()).ToList();
+        }
         public static Lyric Keep(Track t, Version v)
         {
+            if (v.Original) return Lyric.Parse(v.Text, "original");
             string text = v.Dur > 0 && v.Text.IndexOf("[length:", StringComparison.OrdinalIgnoreCase) < 0 ? "[length:" + ((int)v.Dur / 60).ToString("00") + ":" + (v.Dur % 60).ToString("00.00", CultureInfo.InvariantCulture) + "]\n" + v.Text : v.Text; try { File.WriteAllText(CacheOf(t), text, new UTF8Encoding(false)); } catch { } return Lyric.Parse(text, "lrclib");
         }
         public static async Task<Lyric> Get(Track t, string file = null)
         {
-            var l = Local(t, file); if (l != null || !Online || t.Title == "") return l;
-            try
+            var l = Local(t, file); if (l != null || !Online || string.IsNullOrWhiteSpace(t.Title)) return l;
+            Version exact = null;
+            if (t.Dur > 0 && !MissingArtist(t.Artist))
             {
-                if (t.Dur > 0)
+                try
                 {
-                    var r = await Web.H.GetAsync("https://lrclib.net/api/get?" + Q(t) + (t.Album != "" ? "&album_name=" + Uri.EscapeDataString(t.Album) : "") + "&duration=" + (int)Math.Round(t.Dur)).ConfigureAwait(false);
-                    if (r.IsSuccessStatusCode) { var v = Rank(new[] { MiniJson.Parse(await r.Content.ReadAsStringAsync().ConfigureAwait(false)) }, t.Dur).FirstOrDefault(); if (v?.Synced == true && Math.Abs(v.Dur - t.Dur) <= Near) return Keep(t, v); }
+                    using (var r = await Web.H.GetAsync("https://lrclib.net/api/get?" + Q(t) + (t.Album != "" ? "&album_name=" + Uri.EscapeDataString(t.Album) : "") + "&duration=" + (int)Math.Round(t.Dur)).ConfigureAwait(false))
+                    {
+                        if (r.IsSuccessStatusCode)
+                            exact = Rank(new[] { MiniJson.Parse(await r.Content.ReadAsStringAsync().ConfigureAwait(false)) }, t.Dur).FirstOrDefault();
+                    }
                 }
-                var b = (await Search(t).ConfigureAwait(false)).FirstOrDefault(); return b == null ? null : Keep(t, b);
+                catch (Exception ex) { Kit.Log("가사 확인 실패: " + ex.GetType().Name); }
             }
-            catch (Exception ex) { Kit.Log("가사 찾기 실패: " + ex.GetType().Name); return null; }
+            if (exact == null || !exact.Korean || !exact.Synced || Math.Abs(exact.Dur - t.Dur) > Near)
+            {
+                try
+                {
+                    var choices = await Search(t).ConfigureAwait(false);
+                    if (exact != null) choices.Insert(0, exact);
+                    exact = Ordered(choices.Where(v => !v.Original && !v.ManualOnly), t.Dur).FirstOrDefault() ?? choices.FirstOrDefault(v => v.Original);
+                }
+                catch (Exception ex) { Kit.Log("가사 찾기 실패: " + ex.GetType().Name); }
+            }
+            return exact == null ? null : Keep(t, exact);
         }
     }
 }

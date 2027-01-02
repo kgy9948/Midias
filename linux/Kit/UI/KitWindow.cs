@@ -137,6 +137,22 @@ namespace NowKit.UI
         internal static TCard LookCard(bool wizard = false)
         {
             var look = new TCard(wizard ? null : "화면"); ThemeUi.Rows(look, wizard);
+            void AppearanceChoice(string label, string key, string[] values, object[] names)
+            {
+                var combo = new TCombo(260, names) { SelectedIndex = Math.Max(0, Array.IndexOf(values, Kit.Get(key, ""))) };
+                combo.SelectedIndexChanged += (sender, args) =>
+                {
+                    int index = combo.SelectedIndex;
+                    if (index < 0 || index >= values.Length || values[index] == Kit.Get(key, "")) return;
+                    Kit.Set(key, values[index]);
+                    Kit.RequestRebuild();
+                };
+                look.Row(label, combo);
+            }
+            var faces = new[] { "" }.Concat(SkiaSharp.SKFontManager.Default.FontFamilies.OrderBy(n => n)).ToArray();
+            AppearanceChoice("화면 글꼴", "midias.font", faces, faces.Select(n => (object)(n == "" ? I18n.T("기본값") : n)).ToArray());
+            var accents = new[] { "기본값", "파랑", "보라", "청록", "초록", "주황", "분홍" };
+            AppearanceChoice("테마 강조색", "midias.accent", new[] { "", "blue", "purple", "teal", "green", "orange", "pink" }, accents.Select(n => (object)I18n.T(n)).ToArray());
             var langs = new[] { "auto", "ko", "en" }; var lg = new TSegment("시스템 언어", "한국어", "English") { }; lg.SelectedIndex = Math.Max(0, Array.IndexOf(langs, Kit.Get("lang", "auto"))); lg.SelectedIndexChanged += (s, e) => { Save("lang", langs[lg.SelectedIndex]); Kit.RequestRebuild(); }; look.Row("언어", lg);
             var pc = new[] { "", "0.9", "1", "1.1", "1.25", "1.5", "1.75", "2" }; var sc = new TCombo(200, pc.Select(x => (object)(x == "" ? "시스템 배율" : (int)(double.Parse(x, System.Globalization.CultureInfo.InvariantCulture) * 100) + "%")).ToArray()); sc.SelectedIndex = Math.Max(0, Array.IndexOf(pc, Kit.Get("ui.scale", ""))); var re = new TButton("다시 켜서 적용", BtnKind.Normal, null, NowApp.Restart) { IsVisible = false }; sc.SelectedIndexChanged += (s, e) => { if (sc.SelectedIndex < 0) return; Save("ui.scale", pc[sc.SelectedIndex]); re.IsVisible = true; }; if (!wizard) look.Row("크기", L.Row(sc, re));
             if (NowBoot.Available) { var b = new TCheck("앱을 켤 때 부팅 애니메이션 보기") { Checked = NowBoot.Wanted }; b.CheckedChanged += (s, e) => NowBoot.Wanted = b.Checked; look.Full(b); } return look;

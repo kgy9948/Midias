@@ -661,3 +661,37 @@ connect clicks on|off | watch [off] [--mic <기기>]	connect clicks on|off | wat
 구간 되풀이…	Repeat a part…
 구간 되풀이 (그 기기의 Midias 업데이트 필요)	Repeat a part (update Midias on that device)
 {0}~{1} 되풀이	repeating {0}–{1}
+한국어	Korean
+한국어 포함	Includes Korean
+일본어	Japanese
+한자	Han characters
+키릴 문자	Cyrillic
+라틴 문자	Latin script
+기타 문자	Other script
+같은 음원은 한국어 가사를 먼저 찾습니다. 내 .ko.lrc와 .lrc 파일을 우선합니다. 인터넷 검색 시 곡명, 가수, 앨범, 재생 길이를 LRCLIB에 보냅니다.	Korean lyrics are preferred for the same recording. Local .ko.lrc and .lrc files come first. Online lookup sends title, artist, album and duration to LRCLIB.
+기본값	Default
+파랑	Blue
+보라	Purple
+청록	Teal
+초록	Green
+주황	Orange
+분홍	Pink
+화면 글꼴	App font
+테마 강조색	Accent colour
+원곡 참고용	Original for reference
+원곡 참고용 · 자동 넘김 꺼짐	Original for reference · Auto-scroll off
+가사만 보기	Lyrics only
+최소 정보	Minimal info
+데스크톱 자막	Desktop captions
+컨트롤러	Controller
+가사와 컨트롤러	Lyrics and controls
+보기 닫기	Close view
+위치 고정	Lock position
+한 줄 보기 전환	Toggle single line
+가사 다시 찾기	Reload lyrics
+불투명도	Opacity
+보기 방식	View mode
+열기	Open
+오른쪽 클릭으로 보기 설정 · 드래그로 이동 · 휠로 자막 크기 또는 가사 줄 조절	Right-click for options · Drag to move · Scroll to resize captions or browse untimed lines
+일치하는 가사가 없습니다. 아래 ⋯에서 다른 버전을 골라 보세요.	No matching lyrics. Try another version under ⋯ below.
+곡에 맞춰 가사 꾸미기	Match lyrics to the track mood

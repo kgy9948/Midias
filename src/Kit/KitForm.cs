@@ -323,6 +323,22 @@ namespace NowKit
 
             var look = new TCard("화면");
             ThemePicker.AddRows(look, this, () => { _rebuilding = true; Kit.RequestRebuild(); });
+            void AppearanceChoice(string label, string key, string[] values, object[] names)
+            {
+                var combo = new TCombo(260, names) { SelectedIndex = Math.Max(0, Array.IndexOf(values, Kit.Get(key, ""))) };
+                combo.SelectedIndexChanged += (sender, args) =>
+                {
+                    int index = combo.SelectedIndex;
+                    if (index < 0 || index >= values.Length || values[index] == Kit.Get(key, "")) return;
+                    Kit.Set(key, values[index]);
+                    _rebuilding = true; Kit.RequestRebuild();
+                };
+                Row(look, label, combo);
+            }
+            var faces = new[] { "" }.Concat(Theme.InstalledFamilies).ToArray();
+            AppearanceChoice("화면 글꼴", "midias.font", faces, faces.Select(n => (object)(n == "" ? I18n.T("기본값") : n)).ToArray());
+            var accents = new[] { "기본값", "파랑", "보라", "청록", "초록", "주황", "분홍" };
+            AppearanceChoice("테마 강조색", "midias.accent", new[] { "", "blue", "purple", "teal", "green", "orange", "pink" }, accents.Select(n => (object)I18n.T(n)).ToArray());
             var langs = new[] { "auto", "ko", "en" };
             var lg = new TCombo(260, "자동 (Windows 언어)", "한국어", "English");
             lg.SelectedIndex = Math.Max(0, Array.IndexOf(langs, Kit.Get("lang", "auto")));

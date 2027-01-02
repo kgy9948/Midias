@@ -33,6 +33,12 @@ namespace NowKit.UI
         public int CardRadius;    // 카드 모서리
         public int TitleHeight;
         public string FontName;
+        internal bool LyricFace;
+        internal void ReleaseLyricFonts()
+        {
+            if (!LyricFace) return;
+            foreach (var font in new[] { _font, _bold, _small, _title, _big, _huge, _card, _lead }.Distinct()) font?.Dispose();
+        }
         public float FontSize;
         public bool Switches;     // 체크박스 대신 토글 스위치
 
@@ -86,7 +92,7 @@ namespace NowKit.UI
             _fontScale = T.UiScale * T.MonScale;
             size *= T.UiScale * T.MonScale * FontScale * PalScale;
             // 사용자가 고른 시스템 글꼴이 있으면 그것 먼저 (테마 글꼴 · XP 제목 글꼴보다 앞)
-            string name = FontOverride.Length > 0 ? FontOverride : family ?? FontName;
+            string name = LyricFace ? FontName : FontOverride.Length > 0 ? FontOverride : family ?? FontName;
             foreach (var cand in (name + ",Malgun Gothic,Segoe UI").Split(','))
                 if (Installed.Contains(cand))
                     try { return new Font(cand, size, st); } catch { }   // 그 굵기가 없는 글꼴

@@ -1,6 +1,9 @@
 // 설정 · 처음 설정
 package com.namulabs.midias.ui
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontFamily
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -54,7 +57,7 @@ fun SettingsScreen() {
                 Flag("notify.remote", true, t("다른 기기의 음악을 잠금 화면에서 조작", "Control other devices from the lock screen"), t("볼륨 단추도 그 기기의 볼륨을 바꿉니다", "The volume keys then change that device's volume")); Flag("net.visible", true, t("연결하지 않은 기기에도 이름 보이기", "Visible to devices that aren't paired"))
             },
             Pane(t("허용", "Permissions")) { Permissions() },
-            Pane(t("화면", "Appearance")) { ThemeSettings(scan = null); H(t("언어", "Language")); LangPick(); var b by remember { mutableStateOf(NowBoot.wanted(c)) }; NowToggle(t("앱을 열 때 음표 애니메이션", "Note animation when the app opens"), t("누르면 바로 넘어갑니다", "Tap to skip it"), b) { b = it; NowBoot.setWanted(c, it) } },
+            Pane(t("화면", "Appearance")) { AppearanceChoices(); ThemeSettings(scan = null); H(t("언어", "Language")); LangPick(); var b by remember { mutableStateOf(NowBoot.wanted(c)) }; NowToggle(t("앱을 열 때 음표 애니메이션", "Note animation when the app opens"), t("누르면 바로 넘어갑니다", "Tap to skip it"), b) { b = it; NowBoot.setWanted(c, it) } },
             Pane(t("자동으로", "Automation")) { Flag("auto.single", false, t("다른 기기에서 재생을 시작하면 여기는 멈추기", "Pause here when another device starts playing")); Flag("auto.headphones", false, t("다른 기기에 이어폰을 연결하면 듣던 곡을 그리로 넘기기", "When headphones connect to another device, move the music there")); Flag("auto.call", false, t("다른 폰에 전화가 오면 여기 음악 멈추기", "Pause here when another phone gets a call")); Flag("sleep.fade", true, t("취침 타이머가 끝날 때 소리를 서서히 줄이기", "Fade out when the sleep timer ends")) },
             Pane(t("이어 듣기 규칙", "Continue rules"), t("이 기기의 이어폰이 바뀔 때 할 일", "What to do when headphones come and go here")) { RulePane() },
             Pane(t("들은 기록과 소리", "History and volume")) {
@@ -106,5 +109,78 @@ fun Wizard() {
             }
         }
         NowDock { if (step > 0) NowBtn(t("이전", "Back"), kind = Kind.QUIET) { step-- } else NowBtn(t("건너뛰기", "Skip setup"), kind = Kind.QUIET, onClick = done); if (step < last) NowBtn(t("다음", "Next"), kind = Kind.FILL) { step++ } else { NowBtn(t("나중에", "Later"), onClick = done); NowBtn(t("기기 연결", "Connect a device"), kind = Kind.FILL) { done(); Ui.tab = "devices" } } }
+    }
+}
+
+private object Appearance {
+    var face by mutableStateOf(Kv.str("midias.font"))
+    var accent by mutableStateOf(Kv.str("midias.accent"))
+}
+
+@Composable
+private fun AppearanceChoices() {
+    Text(t("화면 글꼴", "App font"), fontWeight = FontWeight.SemiBold)
+    NowChips(listOf("" to t("기본값", "Default"), "sans" to t("고딕", "Sans"), "serif" to t("명조", "Serif"), "mono" to t("고정폭", "Monospace")), Appearance.face) {
+        Kv.set("midias.font", it)
+        Appearance.face = it
+    }
+    Text(t("테마 강조색", "Accent colour"), fontWeight = FontWeight.SemiBold)
+    NowChips(listOf(
+        "" to t("기본값", "Default"),
+        "blue" to t("파랑", "Blue"),
+        "purple" to t("보라", "Purple"),
+        "teal" to t("청록", "Teal"),
+        "green" to t("초록", "Green"),
+        "orange" to t("주황", "Orange"),
+        "pink" to t("분홍", "Pink")
+    ), Appearance.accent) {
+        Kv.set("midias.accent", it)
+        Appearance.accent = it
+    }
+}
+
+@Composable
+internal fun MidiasAppearance(content: @Composable () -> Unit) {
+    val base = LocalLook.current
+    val color = when (Appearance.accent) {
+        "blue" -> if (base.dark) Color(0xFF88BCFF) else Color(0xFF185ABD)
+        "purple" -> if (base.dark) Color(0xFFC6A3FF) else Color(0xFF7340BD)
+        "teal" -> if (base.dark) Color(0xFF62D9C7) else Color(0xFF006D69)
+        "green" -> if (base.dark) Color(0xFF88D896) else Color(0xFF257039)
+        "orange" -> if (base.dark) Color(0xFFFFAC72) else Color(0xFFAC4800)
+        "pink" -> if (base.dark) Color(0xFFFF9FC7) else Color(0xFFB51D65)
+        else -> null
+    }
+    val look = if (color == null) base else Look(base.id, base.dark, base.window, base.surface, base.surface2,
+        base.line, base.ctl, base.text, base.sub, color, if (base.dark) Color.Black else Color.White,
+        color, lerp(base.surface, color, .16f), base.good, base.warn, base.danger, base.palette)
+    val face = when (Appearance.face) {
+        "sans" -> FontFamily.SansSerif
+        "serif" -> FontFamily.Serif
+        "mono" -> FontFamily.Monospace
+        else -> null
+    }
+    val original = MaterialTheme.typography
+    val fonts = remember(face, original) {
+        if (face == null) original else original.copy(
+            displayLarge = original.displayLarge.copy(fontFamily = face),
+            displayMedium = original.displayMedium.copy(fontFamily = face),
+            displaySmall = original.displaySmall.copy(fontFamily = face),
+            headlineLarge = original.headlineLarge.copy(fontFamily = face),
+            headlineMedium = original.headlineMedium.copy(fontFamily = face),
+            headlineSmall = original.headlineSmall.copy(fontFamily = face),
+            titleLarge = original.titleLarge.copy(fontFamily = face),
+            titleMedium = original.titleMedium.copy(fontFamily = face),
+            titleSmall = original.titleSmall.copy(fontFamily = face),
+            bodyLarge = original.bodyLarge.copy(fontFamily = face),
+            bodyMedium = original.bodyMedium.copy(fontFamily = face),
+            bodySmall = original.bodySmall.copy(fontFamily = face),
+            labelLarge = original.labelLarge.copy(fontFamily = face),
+            labelMedium = original.labelMedium.copy(fontFamily = face),
+            labelSmall = original.labelSmall.copy(fontFamily = face)
+        )
+    }
+    CompositionLocalProvider(LocalLook provides look) {
+        MaterialTheme(colorScheme = look.scheme(), typography = fonts, content = content)
     }
 }

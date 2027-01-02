@@ -83,6 +83,25 @@ namespace NowKit.UI
                 at = own ? b.Dark ? Color.FromRgb(0x10, 0x11, 0x14) : Colors.White : Luma(accent) > 0.62 ? Color.FromRgb(20, 20, 24) : Colors.White; hover = Mix(accent, Colors.White, 0.12); if (!b.Dark) { sel = Mix(c, Colors.White, 0.88); selText = Mix(c, Colors.Black, 0.35); }
             }
             Cur = b; void S(SolidColorBrush q, Color c) { if (q.Color != c) q.Color = c; } var acc2 = b.Simple ? accent : b.Accent2;
+            int rgb = 0;
+            switch (Kit.Get("midias.accent", ""))
+            {
+                case "blue": rgb = b.Dark ? 0x88BCFF : 0x185ABD; break;
+                case "purple": rgb = b.Dark ? 0xC6A3FF : 0x7340BD; break;
+                case "teal": rgb = b.Dark ? 0x62D9C7 : 0x006D69; break;
+                case "green": rgb = b.Dark ? 0x88D896 : 0x257039; break;
+                case "orange": rgb = b.Dark ? 0xFFAC72 : 0xAC4800; break;
+                case "pink": rgb = b.Dark ? 0xFF9FC7 : 0xB51D65; break;
+            }
+            NowApp.PickFont();
+            if (rgb != 0)
+            {
+                accent = acc2 = selText = Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+                at = b.Dark ? Colors.Black : Colors.White;
+                hover = Mix(accent, at, .08);
+                sel = Mix(b.Sidebar, accent, .14);
+                mark = Mix(b.Surface, accent, .16);
+            }
             S(Window, b.Window); S(Surface, b.Surface); S(Surface2, b.Surface2); S(Border, b.Border); S(Text, b.Text); S(SubText, b.SubText); S(Accent, accent); S(AccentText, at); S(AccentHover, hover); S(Accent2, acc2); S(Marker, mark); S(Sidebar, b.Sidebar); S(SidebarText, b.SidebarText); S(SidebarSel, sel); S(SidebarSelText, selText);
             S(Input, b.Input); S(InputBorder, b.InputBorder); S(Hover, b.Hover); S(Pressed, b.Pressed); S(Danger, b.Danger); S(Good, b.Good); S(Warn, b.Warn); S(AccentSoft, Mix(b.Window, accent, b.Dark ? 0.22 : 0.12)); S(BtnLine, b.Shape.Notebook ? Mix(b.Border, b.InputBorder, .45) : b.InputBorder); S(Shade, Color.FromArgb(b.Dark ? (byte)150 : (byte)90, 0, 0, 0));
             AccentFill.GradientStops[0].Color = accent; AccentFill.GradientStops[1].Color = b.Shape.Gradient ? acc2 : accent;
